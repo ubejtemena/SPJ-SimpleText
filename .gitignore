@@ -1,0 +1,26 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Model weights and checkpoints
+/qwen/checkpoints/
+/qwen-baseline/models/
+/llama/runs/
+
+# Temporary files
+tmp/
+*.tmp
+
+# Training logs
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/

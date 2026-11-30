@@ -1,10 +1,12 @@
 # Cochrane text simplification
 
-This project implements reproducible baselines for CLEF SimpleText Task 1:
-automatically rewrite complex biomedical text into language intended for
-patients and other non-specialists. There are two separate sequence-to-sequence
-experiments. Both use `facebook/bart-base` as the pretrained model, but have
-separate training data, checkpoints, and evaluation runs.
+This project implements reproducible baselines for CLEF SimpleText
+Task 1: automatically rewrite complex biomedical text into
+language intended for patients and other non-specialists.
+
+The project evaluates BART and Llama-3.2-3B-Instruct on sentence-level
+and document-level text simplification. Each model uses separate
+training checkpoints and evaluation runs for the two tasks.
 
 ## Experiments and data
 
@@ -304,6 +306,96 @@ experiment, these metrics should still be interpreted together with the actual
 predictions, particularly when the model deletes detail, shortens a sentence, or
 retains technical wording that needs patient-friendly rephrasing.
 
+
+### Experiment 3: Llama sentence simplification
+
+This experiment fine-tuned `meta-llama/Llama-3.2-3B-Instruct`
+using Low-Rank Adaptation (LoRA) to rewrite complex biomedical
+sentences into plain language.
+
+Unlike BART, Llama is a decoder-only Transformer that generates
+simplified text autoregressively.
+
+#### Training configuration
+
+| Setting | Value |
+|---|---|
+| Model | Llama-3.2-3B-Instruct |
+| Fine-tuning method | LoRA |
+| Training examples | 11,510 |
+| Validation examples | 1,697 |
+| Test examples | 1,512 |
+| Random seed | 42 |
+| Epochs | 3 |
+| Learning rate | `2e-4` |
+| Batch size | 1 |
+| Gradient accumulation | 4 |
+| Effective batch size | 4 |
+| Weight decay | 0.01 |
+| Precision | BF16 |
+| LoRA rank | 16 |
+| LoRA alpha | 32 |
+| LoRA dropout | 0.05 |
+| Source / target token limit | 512 / 128 |
+| Gradient checkpointing | Enabled |
+| GPU | NVIDIA RTX 4060 Laptop (8 GB) |
+| Checkpoint selection | Lowest validation loss |
+
+#### Training results
+
+| Epoch | Training step | Validation loss |
+|---:|---:|---:|
+| 1 | 2,878 | 1.19915 |
+| 2 | 5,756 | **1.10852** |
+| 3 | 8,634 | 1.23458 |
+
+The lowest validation loss was achieved after the second epoch.
+Validation loss increased during the third epoch, indicating
+possible overfitting. Checkpoint 5756 was therefore selected
+for the final test evaluation.
+
+Training was resumed from the first-epoch checkpoint following
+a CUDA runtime error.
+
+#### Held-out test evaluation
+
+The model was evaluated on 1,512 held-out sentence examples
+using deterministic beam search with four beams.
+
+| Metric | Score |
+|---|---:|
+| SARI | 17.20 |
+| BLEU | 23.47 |
+| BERTScore F1 | 56.70 |
+
+Additional observations:
+
+- Empty reference targets: 580.
+- Empty predictions: 32.
+- Correct deletions: 22.
+- Incorrect omissions: 10.
+- Missed deletions: 558.
+- Exact source copies: 1,180 (78.04%).
+- Deletion recall: 3.79%.
+- Average source length: 25.13 words.
+- Average reference length: 14.56 words.
+- Average prediction length: 22.37 words.
+
+The model tends to preserve the original wording rather than
+perform substantial simplification. The high copy rate and
+low deletion recall are important limitations.
+
+BERTScore is averaged over all test examples, with empty
+references or predictions receiving zero scores.
+
+#### Evaluation artifacts
+
+- [Test metrics](llama/results/sent3b_test_metrics.json)
+- [Test predictions](llama/results/sent3b_test_preds.csv)
+- [Run configuration](llama/configs/sentence/run_config.json)
+- [Trainer state](llama/configs/sentence/trainer_state.json)
+
+
 ## Experiments with document simplification
 
 This section covers experiments that rewrite full Cochrane abstracts as
@@ -343,6 +435,100 @@ interval 0.19 to 1.82), while the model says “an average of 1.58 (95%).” Thi
 changes a clinically important number and drops its interval. The example
 shows why the metric gains do not make these outputs suitable for clinical use
 without factual review.
+
+### Experiment 2: Llama document simplification
+
+This experiment fine-tuned `meta-llama/Llama-3.2-3B-Instruct`
+to rewrite complex biomedical abstracts into patient-oriented
+lay summaries.
+
+A separate LoRA adapter was trained for document-level
+simplification using longer input and target sequences.
+
+#### Training configuration
+
+| Setting | Value |
+|---|---|
+| Model | Llama-3.2-3B-Instruct |
+| Fine-tuning method | LoRA |
+| Training examples | 3,967 |
+| Validation examples | 500 |
+| Test examples | 502 |
+| Random seed | 42 |
+| Epochs | 3 |
+| Learning rate | `2e-4` |
+| Batch size | 1 |
+| Gradient accumulation | 4 |
+| Effective batch size | 4 |
+| Weight decay | 0.01 |
+| Precision | BF16 |
+| LoRA rank | 16 |
+| LoRA alpha | 32 |
+| LoRA dropout | 0.05 |
+| Source / target token limit | 1024 / 256 |
+| Gradient checkpointing | Enabled |
+| Liger Kernel | Enabled |
+| GPU | NVIDIA RTX 4060 Laptop (8 GB) |
+| Checkpoint selection | Lowest validation loss |
+
+#### Memory optimization
+
+Liger Kernel 0.5.10 was used to reduce GPU memory consumption
+through optimized operations and fused linear cross-entropy.
+
+The installed Liger implementation was modified to enable
+fused linear cross-entropy during validation whenever labels
+are available.
+
+In `liger_kernel/transformers/model/llama.py`, the condition
+checking `self.training` was removed from the fused loss
+branch, allowing it to be used during validation.
+
+This resolved an out-of-memory error without reducing the
+sequence lengths or changing the training hyperparameters.
+
+#### Training results
+
+| Epoch | Training step | Validation loss |
+|---:|---:|---:|
+| 1 | 992 | **1.44987** |
+| 2 | 1,984 | 1.45250 |
+| 3 | 2,976 | 1.53544 |
+
+The successful training run took approximately 3 hours
+and 39 minutes.
+
+The lowest validation loss was achieved after the first
+epoch. Validation loss increased during subsequent epochs,
+indicating possible overfitting.
+
+Checkpoint 992 was therefore selected for the final
+test evaluation.
+
+#### Held-out test evaluation
+
+The model was evaluated on 502 held-out document examples
+using deterministic beam search with four beams.
+
+| Metric | Score |
+|---|---:|
+| SARI | 35.69 |
+| BLEU | 12.77 |
+| BERTScore F1 | 85.74 |
+
+SARI evaluates simplification edits, BLEU measures lexical
+overlap with reference summaries, and BERTScore estimates
+semantic similarity.
+
+These metrics do not independently establish readability,
+medical factual correctness, or clinical safety.
+
+#### Evaluation artifacts
+
+- [Test metrics](llama/results/doc3b_test_metrics.json)
+- [Test predictions](llama/results/doc3b_test_preds.csv)
+- [Run configuration](llama/configs/document/run_config.json)
+- [Trainer state](llama/configs/document/trainer_state.json)
 
 
 ## Evaluate
