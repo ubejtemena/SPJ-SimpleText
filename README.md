@@ -859,3 +859,59 @@ These tests cover sentence target parsing, empty deletion targets, document
 references, and basic SARI behavior. A passing unit test does not mean the
 pretrained model has been trained; training and model-based evaluation are
 separate commands described above.
+
+
+## Interactive Text Simplification
+
+The project supports interactive text simplification
+directly from the terminal using fine-tuned Llama
+and Qwen models.
+
+### Llama 3.2 3B
+
+**Sentence-level:**
+
+```bash
+python interactive.py llama sentence
+```
+
+**Document-level:**
+
+```bash
+python interactive.py llama document
+```
+
+### Qwen3 4B
+
+**Sentence-level:**
+
+```bash
+python interactive.py qwen sentence
+```
+
+**Document-level:**
+
+```bash
+python interactive.py qwen document
+```
+
+### Usage
+
+1. Activate the Python virtual environment.
+2. Run one of the commands above.
+3. Wait until the model is loaded.
+4. Enter a biomedical sentence or document.
+5. The model generates the output in the terminal.
+6. Enter `exit` to stop the interactive session.
+
+### Requirements
+
+- Python virtual environment with installed dependencies.
+- CUDA-compatible NVIDIA GPU.
+- Locally available fine-tuned model adapters.
+
+The interactive mode uses existing trained adapters
+and does not require additional training.
+
+Model adapters and training checkpoints are not
+included in the Git repository.
