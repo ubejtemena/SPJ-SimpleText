@@ -1,0 +1,32 @@
+{
+  "task": "sentence",
+  "split": "test",
+  "model": "../runs/gpt2-medium-sentence",
+  "model_family": "decoder-only",
+  "data_file": "C:\\Users\\zenor\\Desktop\\SPJ-SimpleText\\data\\cochraneauto_sents_test.csv",
+  "data_sha256": "a1986b332dff8fc26433ad20bdfc5ef5dfadf8800d8859030e0cf4e9ea0d337b",
+  "example_count": 1512,
+  "metrics": {
+    "sari": 15.436173220774341,
+    "bleu": 20.79344084018629,
+    "bertscore_f1": 56.87316656112671
+  },
+  "output_stats": {
+    "empty_references": 580,
+    "empty_predictions": 5,
+    "empty_prediction_for_empty_reference": 2,
+    "copied_source": 1216,
+    "mean_source_words": 25.13425925925926,
+    "mean_prediction_words": 24.64814814814815
+  },
+  "evaluation_settings": {
+    "seed": 42,
+    "batch_size": 4,
+    "max_source_length": 512,
+    "max_target_length": 128,
+    "num_beams": 4,
+    "prompt_format": "Complex: {source}\nSimple:"
+  },
+  "python_version": "3.12.10",
+  "predictions_file": "gpt2_sentence_results\\sentence_test_predictions.csv"
+}

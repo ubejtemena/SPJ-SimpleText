@@ -1,0 +1,86 @@
+{
+  "bart_sentence_results_1/all": {
+    "n": 1512,
+    "empty_pred": 214,
+    "copied": 647,
+    "sari": 25.24879634957298,
+    "bleu": 26.475729656169396,
+    "bertscore_f1": 51.185715198516846
+  },
+  "bart_sentence_results_1/nonempty": {
+    "n": 932,
+    "empty_pred": 100,
+    "copied": 410,
+    "sari": 28.872868469836572,
+    "bleu": 29.228216429948613,
+    "bertscore_f1": 83.03948044776917
+  },
+  "bart_sentence_results_1/empty": {
+    "n": 580,
+    "empty_pred": 114,
+    "copied": 237
+  },
+  "bart_sentence_results_2/all": {
+    "n": 1512,
+    "empty_pred": 60,
+    "copied": 656,
+    "sari": 25.998693247234222,
+    "bleu": 25.67964092782369,
+    "bertscore_f1": 55.712854862213135
+  },
+  "bart_sentence_results_2/nonempty": {
+    "n": 932,
+    "empty_pred": 25,
+    "copied": 405,
+    "sari": 30.652744123553088,
+    "bleu": 32.08055306385252,
+    "bertscore_f1": 90.38394093513489
+  },
+  "bart_sentence_results_2/empty": {
+    "n": 580,
+    "empty_pred": 35,
+    "copied": 251
+  },
+  "gpt2_sentence_results/all": {
+    "n": 1512,
+    "empty_pred": 5,
+    "copied": 1216,
+    "sari": 15.436173220774341,
+    "bleu": 20.79344084018629,
+    "bertscore_f1": 56.87316656112671
+  },
+  "gpt2_sentence_results/nonempty": {
+    "n": 932,
+    "empty_pred": 3,
+    "copied": 745,
+    "sari": 21.62678173441789,
+    "bleu": 35.27474168980448,
+    "bertscore_f1": 92.26633310317993
+  },
+  "gpt2_sentence_results/empty": {
+    "n": 580,
+    "empty_pred": 2,
+    "copied": 471
+  },
+  "llama_sentence/all": {
+    "n": 1512,
+    "empty_pred": 32,
+    "copied": 1180,
+    "sari": 17.20048708492253,
+    "bleu": 23.466562699844275,
+    "bertscore_f1": 56.699615716934204
+  },
+  "llama_sentence/nonempty": {
+    "n": 932,
+    "empty_pred": 10,
+    "copied": 733,
+    "sari": 23.281977617027394,
+    "bleu": 36.894650465533154,
+    "bertscore_f1": 91.98477268218994
+  },
+  "llama_sentence/empty": {
+    "n": 580,
+    "empty_pred": 22,
+    "copied": 447
+  }
+}
