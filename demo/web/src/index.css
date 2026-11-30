@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --page: #fafaf7;
+  --surface: #ffffff;
+  --ink: #1f2328;
+  --muted: #5f646b;
+  --line: #d8d8d3;
+  --green: #1f5f3b;
+  --green-hover: #184c2f;
+  --term: #fdebb0;
+  --removed: #dfe2e8;
+  --removed-mark: #b8bfcc;
+  --alert: #b3261e;
+  --logo: #0e5130;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-green: var(--green);
+  --color-green-hover: var(--green-hover);
+  --color-term: var(--term);
+  --color-removed: var(--removed);
+  --color-removed-mark: var(--removed-mark);
+  --color-alert: var(--alert);
+  --font-sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+}
+
+html,
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.term {
+  background: var(--term);
+  border-radius: 3px;
+  padding: 0.05em 0.2em;
+  margin: 0 -0.05em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.removed {
+  background: var(--removed);
+  border-radius: 3px;
+  padding: 0.05em 0.2em;
+  color: var(--muted);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.new-number {
+  text-decoration: underline wavy 2px var(--alert);
+  text-underline-offset: 4px;
+}
+
+.label {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
