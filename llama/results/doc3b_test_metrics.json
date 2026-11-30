@@ -1,0 +1,27 @@
+{
+  "task": "document",
+  "split": "test",
+  "model": "llama/runs/llama3b_doc",
+  "data_file": "/home/phill/projects/SPJ-SimpleText/data/cochrane_docs_test.csv",
+  "data_sha256": "e7f6ee927233e36704fe8fddee22b2b3c66b848febca8aafa5be0c315e391212",
+  "example_count": 502,
+  "metrics": {
+    "sari": 35.69322503458744,
+    "bleu": 12.77369343155618,
+    "bertscore_f1": 85.74258685112
+  },
+  "metric_versions": {
+    "bleu": "2.4.3",
+    "bertscore": "0.3.13"
+  },
+  "sari_definition": "local implementation; lowercase whitespace tokens; sentence-level mean; one reference; 1-4 gram orders",
+  "evaluation_settings": {
+    "seed": 42,
+    "batch_size": 1,
+    "max_source_length": 1024,
+    "max_target_length": 256,
+    "num_beams": 4
+  },
+  "python_version": "3.10.12",
+  "predictions_file": "llama/results/doc3b_test_preds.csv"
+}
