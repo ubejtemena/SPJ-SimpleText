@@ -1,0 +1,51 @@
+{
+  "task": "sentence",
+  "split": "test",
+  "model": "qwen-baseline/models/sentence",
+  "data_file": "/home/phill/projects/SPJ-SimpleText/data/cochraneauto_sents_test.csv",
+  "data_sha256": "d69bd24a80aa9dd63d1526b08856d53aa20cb1435eb9be42a17740cd77c6fd53",
+  "example_count": 1512,
+  "metrics": {
+    "sari": 15.443978341924549,
+    "bleu": 23.026960356245755,
+    "bertscore_f1": 57.13592767715454
+  },
+  "reference_nonempty": {
+    "count": 932,
+    "metrics": {
+      "sari": 21.550030672020657,
+      "bleu": 37.30371644846449,
+      "bertscore_f1": 92.69262552261353
+    }
+  },
+  "output_statistics": {
+    "gold_empty": 580,
+    "predicted_empty": 10,
+    "correct_deletions": 8,
+    "wrong_omissions": 2,
+    "extra_emissions": 572,
+    "correct_nonempty": 930,
+    "exact_source_copies": 1268
+  },
+  "model_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+  "prompt_report": {
+    "source_truncated": 1,
+    "target_truncated": 0,
+    "empty_targets": 0
+  },
+  "limit": 0,
+  "metric_versions": {
+    "bleu": "2.4.3",
+    "bertscore": "0.3.13"
+  },
+  "sari_definition": "local implementation; lowercase whitespace tokens; sentence-level mean; one reference; 1-4 gram orders",
+  "evaluation_settings": {
+    "seed": 42,
+    "batch_size": 1,
+    "max_source_length": 512,
+    "max_target_length": 128,
+    "num_beams": 4
+  },
+  "python_version": "3.10.12",
+  "predictions_file": "qwen-baseline/results/sentence_test_predictions.csv"
+}

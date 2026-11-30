@@ -1,0 +1,9 @@
+{
+  "task": "document",
+  "split": "test",
+  "model": "Qwen/Qwen3-4B",
+  "adapter": "qwen/checkpoints/v2_document/adapter",
+  "delete_penalty": 0.0,
+  "max_prompt_tokens": 1024,
+  "max_new_tokens": 256
+}

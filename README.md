@@ -1,12 +1,24 @@
 # Cochrane text simplification
 
 This project implements reproducible baselines for CLEF SimpleText
-Task 1: automatically rewrite complex biomedical text into
+Task 1: automatically rewriting complex biomedical text into
 language intended for patients and other non-specialists.
 
-The project evaluates BART and Llama-3.2-3B-Instruct on sentence-level
-and document-level text simplification. Each model uses separate
-training checkpoints and evaluation runs for the two tasks.
+The project evaluates three pretrained language models:
+
+- BART-base
+- Llama-3.2-3B-Instruct
+- Qwen3-4B
+
+BART uses an encoder-decoder Transformer architecture, while
+Llama and Qwen use decoder-only Transformer architectures.
+
+Each model uses separate training checkpoints and evaluation
+runs for sentence-level and document-level text simplification.
+
+The validation split is used for checkpoint selection, while
+the held-out test split is used for final evaluation where
+available.
 
 ## Experiments and data
 
@@ -395,6 +407,121 @@ references or predictions receiving zero scores.
 - [Run configuration](llama/configs/sentence/run_config.json)
 - [Trainer state](llama/configs/sentence/trainer_state.json)
 
+### Experiment 4: Qwen sentence simplification
+
+This experiment fine-tuned `Qwen/Qwen3-4B` using Quantized
+Low-Rank Adaptation (QLoRA) to rewrite complex biomedical
+sentences into plain language.
+
+Qwen is a decoder-only Transformer that generates simplified
+text autoregressively. The model uses 4-bit quantization to
+reduce GPU memory consumption during fine-tuning.
+
+Empty reference targets are retained during training, allowing
+the model to learn sentence deletion without a separate
+classification model.
+
+#### Training configuration
+
+| Setting | Value |
+|---|---|
+| Model | Qwen3-4B |
+| Fine-tuning method | QLoRA |
+| Quantization | 4-bit NF4 |
+| Training examples | 11,510 |
+| Validation examples | 1,697 |
+| Test examples | 1,512 |
+| Random seed | 42 |
+| Epochs | 3 |
+| Learning rate | `5e-5` |
+| Batch size | 1 |
+| Gradient accumulation | 4 |
+| Effective batch size | 4 |
+| Weight decay | 0.01 |
+| Compute precision | FP16 |
+| LoRA rank | 8 |
+| LoRA alpha | 16 |
+| Source / target token limit | 512 / 128 |
+| GPU | NVIDIA RTX 4060 Laptop (8 GB) |
+| Checkpoint selection | Lowest validation loss |
+
+#### Training results
+
+| Epoch | Training step | Validation loss |
+|---:|---:|---:|
+| 1 | 2,878 | 1.18240 |
+| 2 | 5,756 | 1.09362 |
+| 3 | 8,634 | **1.06117** |
+
+The successful training run took approximately 4 hours
+and 4 minutes.
+
+Validation loss decreased throughout all three epochs.
+The lowest validation loss was achieved after the third
+epoch.
+
+Checkpoint 8634 was therefore selected for the final
+test evaluation.
+
+#### Held-out test evaluation
+
+The model was evaluated on 1,512 held-out sentence examples
+using deterministic beam search with four beams.
+
+| Metric | Score |
+|---|---:|
+| SARI | 15.44 |
+| BLEU | 23.03 |
+| BERTScore F1 | 57.14 |
+
+Additional observations:
+
+- Empty reference targets: 580.
+- Empty predictions: 10.
+- Correct deletions: 8.
+- Incorrect omissions: 2.
+- Missed deletions: 572.
+- Exact source copies: 1,268 (83.86%).
+- Deletion recall: 1.38%.
+
+The model tends to reproduce the original sentence rather
+than perform substantial simplification. The high copy rate
+and low deletion recall are important limitations.
+
+Compared with the fine-tuned Llama sentence model, Qwen
+achieved lower SARI and BLEU scores but a slightly higher
+BERTScore F1.
+
+BERTScore is averaged over all test examples, with empty
+references or predictions receiving zero scores.
+
+#### Evaluation on non-empty references
+
+An additional evaluation was performed on the subset of
+932 test examples with non-empty reference targets.
+
+| Metric | Score |
+|---|---:|
+| SARI | 21.55 |
+| BLEU | 37.30 |
+| BERTScore F1 | 92.69 |
+
+These results show that the model achieves high semantic
+similarity on non-empty reference targets. However, the
+high source copy rate indicates that semantic similarity
+does not necessarily imply successful simplification.
+
+The subset results are supplementary and should not be
+directly compared with metrics calculated on the full
+test set.
+
+#### Evaluation artifacts
+
+- [Test metrics](qwen-baseline/results/sentence_test_metrics.json)
+- [Test predictions](qwen-baseline/results/sentence_test_predictions.csv)
+- [Run configuration](qwen-baseline/configs/run_config.json)
+- [Trainer state](qwen-baseline/configs/trainer_state.json)
+
 
 ## Experiments with document simplification
 
@@ -529,6 +656,125 @@ medical factual correctness, or clinical safety.
 - [Test predictions](llama/results/doc3b_test_preds.csv)
 - [Run configuration](llama/configs/document/run_config.json)
 - [Trainer state](llama/configs/document/trainer_state.json)
+
+### Experiment 3: Qwen document simplification
+
+This experiment fine-tuned `Qwen/Qwen3-4B` to rewrite
+complex biomedical abstracts into patient-oriented
+lay summaries.
+
+A separate QLoRA adapter was trained for document-level
+simplification using longer input and target sequences.
+
+The model uses 4-bit quantization to reduce GPU memory
+consumption during fine-tuning.
+
+#### Training configuration
+
+| Setting | Value |
+|---|---|
+| Model | Qwen3-4B |
+| Fine-tuning method | QLoRA |
+| Quantization | 4-bit NF4 |
+| Training examples | 3,967 |
+| Validation examples | 500 |
+| Test examples | 502 |
+| Random seed | 42 |
+| Epochs | 3 |
+| Learning rate | `2e-4` |
+| Batch size | 1 |
+| Gradient accumulation | 8 |
+| Effective batch size | 8 |
+| LoRA rank | 8 |
+| LoRA alpha | 16 |
+| Maximum prompt length | 1024 |
+| Maximum target length | 256 |
+| Evaluation interval | 100 steps |
+| GPU | NVIDIA RTX 4060 Laptop (8 GB) |
+| Checkpoint selection | Lowest validation loss |
+
+The maximum prompt length includes the system instruction,
+user instruction, chat template, and source document.
+
+#### Training results
+
+Validation was performed every 100 training steps.
+
+| Training step | Validation loss |
+|---:|---:|
+| 100 | 1.49840 |
+| 200 | 1.45952 |
+| 300 | 1.44457 |
+| 400 | 1.43700 |
+| 500 | 1.43041 |
+| 600 | 1.42712 |
+| 700 | 1.42580 |
+| 800 | 1.42136 |
+| 900 | 1.41682 |
+| 1,000 | **1.41391** |
+| 1,100 | 1.41748 |
+| 1,200 | 1.41792 |
+| 1,300 | 1.41580 |
+| 1,400 | 1.41434 |
+
+Training completed after three epochs and 1,488
+optimization steps.
+
+The lowest validation loss was achieved at step 1000,
+shortly after the beginning of the third epoch.
+
+Subsequent evaluations did not improve upon this result.
+Checkpoint 1000 was therefore selected for the final
+test evaluation.
+
+#### Held-out test evaluation
+
+The model was evaluated on 502 held-out document examples
+using deterministic generation without sampling.
+
+The maximum prompt length was 1024 tokens, and the maximum
+number of generated tokens was 256.
+
+No deletion penalty was applied during inference.
+
+| Metric | Score |
+|---|---:|
+| SARI | 39.43 |
+| BLEU | 10.45 |
+| BERTScore F1 | 86.73 |
+
+Additional observations:
+
+- Total test examples: 502.
+- Empty reference targets: 0.
+- Empty predictions: 0.
+- Incorrect omissions: 0.
+
+All test documents produced non-empty predictions.
+
+Compared with the fine-tuned Llama document model,
+Qwen achieved higher SARI and BERTScore F1 but
+lower BLEU.
+
+The results indicate stronger performance according
+to the simplification metric and semantic similarity
+metric, despite lower lexical overlap with the
+reference summaries.
+
+SARI evaluates simplification edits, BLEU measures
+lexical overlap with reference summaries, and BERTScore
+estimates semantic similarity.
+
+These metrics do not independently establish readability,
+medical factual correctness, or clinical safety.
+
+#### Evaluation artifacts
+
+- [Test metrics](qwen/results/document/finetuned_v2_test/metrics.json)
+- [Test predictions](qwen/results/document/finetuned_v2_test/predictions.csv)
+- [Run configuration](qwen/configs/run_config.json)
+- [Trainer state](qwen/configs/trainer_state.json)
+
 
 
 ## Evaluate

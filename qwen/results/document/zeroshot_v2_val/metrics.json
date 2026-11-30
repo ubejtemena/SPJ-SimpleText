@@ -1,0 +1,30 @@
+{
+  "task": "document",
+  "split": "val",
+  "mode": "zeroshot",
+  "model": "Qwen/Qwen3-4B",
+  "adapter": null,
+  "count": 500,
+  "data_sha256": "7fa0399e36cbb181cf811411642dfb4bfc89691b93eb8ff2d9a03e52fd4d060c",
+  "metrics": {
+    "sari": 39.592927150502476,
+    "bleu": 6.874857468454023,
+    "bertscore_f1": 86.78523302078247
+  },
+  "settings": {
+    "task": "document",
+    "split": "val",
+    "model": "Qwen/Qwen3-4B",
+    "adapter": null,
+    "limit": 0,
+    "max_prompt_tokens": 1024,
+    "max_new_tokens": 256,
+    "metrics": [
+      "sari",
+      "bleu",
+      "bertscore"
+    ],
+    "output_dir": "qwen/results/document/zeroshot_v2_val",
+    "resume": false
+  }
+}

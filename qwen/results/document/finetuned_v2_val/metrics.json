@@ -1,0 +1,30 @@
+{
+  "task": "document",
+  "split": "val",
+  "mode": "finetuned",
+  "model": "Qwen/Qwen3-4B",
+  "adapter": "qwen/checkpoints/v2_document/adapter",
+  "count": 500,
+  "data_sha256": "7fa0399e36cbb181cf811411642dfb4bfc89691b93eb8ff2d9a03e52fd4d060c",
+  "metrics": {
+    "sari": 39.76892006129168,
+    "bleu": 10.451400207450892,
+    "bertscore_f1": 86.58645749092102
+  },
+  "settings": {
+    "task": "document",
+    "split": "val",
+    "model": "Qwen/Qwen3-4B",
+    "adapter": "qwen/checkpoints/v2_document/adapter",
+    "limit": 0,
+    "max_prompt_tokens": 1024,
+    "max_new_tokens": 256,
+    "metrics": [
+      "sari",
+      "bleu",
+      "bertscore"
+    ],
+    "output_dir": "qwen/results/document/finetuned_v2_val",
+    "resume": false
+  }
+}

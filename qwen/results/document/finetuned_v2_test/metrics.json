@@ -1,0 +1,40 @@
+{
+  "task": "document",
+  "split": "test",
+  "mode": "finetuned",
+  "model": "Qwen/Qwen3-4B",
+  "adapter": "qwen/checkpoints/v2_document/adapter",
+  "count": 502,
+  "data_sha256": "e7f6ee927233e36704fe8fddee22b2b3c66b848febca8aafa5be0c315e391212",
+  "metrics": {
+    "sari": 39.42873107787483,
+    "bleu": 10.449739027963266,
+    "bertscore_f1": 86.72513961791992
+  },
+  "prediction_statistics": {
+    "total": 502,
+    "empty_predictions": 0,
+    "empty_predictions_percent": 0.0,
+    "empty_references": 0,
+    "empty_references_percent": 0.0,
+    "correct_deletions": 0,
+    "wrong_deletions": 0
+  },
+  "settings": {
+    "task": "document",
+    "split": "test",
+    "model": "Qwen/Qwen3-4B",
+    "adapter": "qwen/checkpoints/v2_document/adapter",
+    "limit": 0,
+    "max_prompt_tokens": 1024,
+    "max_new_tokens": 256,
+    "metrics": [
+      "sari",
+      "bleu",
+      "bertscore"
+    ],
+    "output_dir": "qwen/results/document/finetuned_v2_test",
+    "resume": false,
+    "delete_penalty": 0.0
+  }
+}

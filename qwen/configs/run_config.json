@@ -1,0 +1,23 @@
+{
+  "task": "document",
+  "model": "Qwen/Qwen3-4B",
+  "output_dir": "qwen/checkpoints/v2_document",
+  "train_limit": 0,
+  "val_limit": 0,
+  "epochs": 3,
+  "lr": 0.0002,
+  "batch_size": 1,
+  "grad_accum": 8,
+  "rank": 8,
+  "alpha": 16,
+  "max_prompt_tokens": 1024,
+  "max_target_tokens": 256,
+  "seed": 42,
+  "max_steps": -1,
+  "eval_steps": 100,
+  "train_count": 3967,
+  "val_count": 500,
+  "effective_eval_steps": 100,
+  "best_checkpoint": "qwen/checkpoints/v2_document/checkpoint-1000",
+  "best_validation_loss": 1.4139115810394287
+}
