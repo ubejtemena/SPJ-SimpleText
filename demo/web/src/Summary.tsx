@@ -1,5 +1,5 @@
-import type { SimplifyResult } from "./api";
-import { deletedText, jargonStats, numbersText, termsText } from "./findings";
+import type { SimplifyResult, TermInfo } from "./api";
+import { deletedText, numbersText, termStats, termsText } from "./findings";
 import { addedNumbers, formatNumber, readability } from "./textStats";
 
 function Bar({ label, value }: { label: string; value: number }) {
@@ -14,16 +14,16 @@ function Bar({ label, value }: { label: string; value: number }) {
   );
 }
 
-export function Summary({ source, result }: { source: string; result: SimplifyResult }) {
+export function Summary({ source, result, terms }: { source: string; result: SimplifyResult; terms: TermInfo[] | null }) {
   const before = readability(source);
   const after = readability(result.simplified);
   const deleted = result.mode === "whole" ? 0 : result.sentences.filter((item) => item.status === "deleted").length;
   const added = addedNumbers(source, result.simplified);
-  const terms = jargonStats(source, result.simplified);
+  const stats = terms ? termStats(terms, result.simplified) : null;
   const rows = [
     { name: "Vynechané vety", count: deleted, text: deletedText(deleted), alert: false },
     { name: "Čísla navyše", count: added.length, text: numbersText(added), alert: added.length > 0 },
-    { name: "Odborné výrazy", count: terms.replaced, text: termsText(terms.replaced, terms.total), alert: false },
+    { name: "Odborné výrazy", count: stats ? stats.replaced : "–", text: stats ? termsText(stats.replaced, stats.total) : "Čaká sa na analýzu výrazov jazykovým modelom.", alert: false },
   ];
 
   return (

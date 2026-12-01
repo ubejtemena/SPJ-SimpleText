@@ -523,6 +523,70 @@ test set.
 - [Trainer state](qwen-baseline/configs/trainer_state.json)
 
 
+### Experiment 5: GPT-2 sentence simplification
+
+This experiment fine-tuned `gpt2-medium` (355M parameters, decoder-only) with
+`baseline/gpt_baseline.py`, which mirrors the CLI, data handling and metrics of
+`baseline.py`. Each pair is formatted as `Complex: {source}
+Simple:` and the
+loss is computed only on the target tokens (prompt tokens are masked with
+`-100`), followed by an EOS token. Empty targets are kept, so the model can
+learn deletions.
+
+| Setting | Value |
+|---|---|
+| Model | `gpt2-medium` |
+| Epochs / batch size / seed | 3 / 8 / 42 |
+| Learning rate / weight decay / warmup | `5e-5` / 0.01 / 5% |
+| Precision | FP16 |
+| Source / target token limit | 512 / 128 |
+| GPU | NVIDIA RTX 4080 Laptop (12 GB), training 46 min |
+| Checkpoint selection | Lowest validation loss |
+
+| Epoch | Validation loss |
+|---:|---:|
+| 1 | **1.5900** |
+| 2 | 1.5913 |
+| 3 | 1.6591 |
+
+Test evaluation (1,512 sentences, beam search with 4 beams):
+
+| Subset | SARI | BLEU | BERTScore F1 |
+|---|---:|---:|---:|
+| All test examples | 15.44 | 20.79 | 56.87 |
+| Non-empty references (932) | 21.63 | 35.27 | 92.27 |
+
+The model copies the source in 1,216 of 1,512 cases (80.4%) and returns an
+empty output only 5 times, although 580 references are empty. A copy-the-input
+baseline scores SARI 16.51, BLEU 34.47 and BERTScore 92.61 on the non-empty
+subset, so the high BLEU and BERTScore mostly reflect copying; SARI shows that
+BART simplifies much better.
+
+Train and evaluate:
+
+```powershell
+cd baseline
+python gpt_baseline.py train --task sentence --model-name gpt2-medium --output-dir ../runs/gpt2-medium-sentence --fp16
+python gpt_baseline.py evaluate --task sentence --split test --model-path ../runs/gpt2-medium-sentence --batch-size 4
+python plot_losses.py ../runs/gpt2-medium-sentence --output-dir gpt2_sentence_results
+```
+
+Additional analyses used in the stage 2 report (metrics on non-empty references,
+bootstrap confidence intervals for SARI, share of outputs with numbers that are
+not in the source, Flesch readability) can be reproduced with:
+
+```powershell
+cd baseline
+python nonempty_metrics.py nonempty_metrics.json
+cd ..
+python baseline/extra_analysis.py baseline/extra_analysis.json
+```
+
+Artifacts: [metrics](baseline/gpt2_sentence_results/sentence_test_metrics.json),
+[predictions](baseline/gpt2_sentence_results/sentence_test_predictions.csv),
+[metrics on non-empty references for BART, GPT-2 and Llama](baseline/nonempty_metrics.json).
+
+
 ## Experiments with document simplification
 
 This section covers experiments that rewrite full Cochrane abstracts as
@@ -915,3 +979,39 @@ and does not require additional training.
 
 Model adapters and training checkpoints are not
 included in the Git repository.
+
+
+## Web demo
+
+`demo/` contains a local web app for patients (Slovak UI, English input). The
+fine-tuned model simplifies the text and a local LLM explains it.
+
+- **Simplification:** any trained checkpoint (BART or GPT-2), sentence by
+  sentence or as a whole document. Deleted sentences and numbers that are not
+  in the source are highlighted; readability is compared with Flesch Reading Ease.
+- **Explanations (`demo/assistant.py`):** `gemma3:4b` running in Ollama finds
+  medical terms, statistics, urgent symptoms and questions for the doctor. Each
+  term is looked up in the Slovak Wikipedia (English as a fallback) and
+  explained only from the retrieved extract, with a link to the source.
+- **Other features:** versions of the text for a child, an adult and a medical
+  student, a "what it means for me" summary, number words converted to digits
+  and a dyslexia-friendly reading mode.
+
+Only the search term is sent to Wikipedia; the text itself stays on the computer.
+No model is trained for the explanations, `gemma3:4b` is used with prompts only.
+
+Run it:
+
+```powershell
+ollama pull gemma3:4b
+cd demo/web
+npm install
+npm run build
+cd ..
+python server.py --model "GPT-2 medium=../runs/gpt2-medium-sentence" --model "BART-base=../baseline/bart-cochrane"
+```
+
+Then open http://127.0.0.1:8765. Use `--model NAME=PATH` once per checkpoint,
+`--llm` to choose another Ollama model and `--device cpu` without a GPU. Ollama
+must be running; without it the simplification still works but the
+explanations are unavailable. Model weights are not part of the repository.

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchModels, fetchResults, simplify, type MetricsRow, type Mode, type ModelInfo, type SimplifyResult } from "./api";
+import { analyze, fetchModels, fetchResults, simplify, type MetricsRow, type Mode, type ModelInfo, type SimplifyResult } from "./api";
+import { AudienceVersions } from "./Audience";
 import { EXAMPLES } from "./examples";
 import { Logo } from "./Logo";
 import { wordsLabel } from "./findings";
 import { CopyButton, OutputBody, SourceBody } from "./Panels";
-import { PatientNotes } from "./PatientNotes";
+import { PatientNotes, type AnalysisState } from "./PatientNotes";
 import { Summary } from "./Summary";
 import { formatNumber, readability } from "./textStats";
+import { toDigits } from "./numbers";
 
 const REPO_URL = "https://github.com/ubejtemena/SPJ-SimpleText";
 
@@ -41,6 +43,22 @@ export default function App() {
   const [text, setText] = useState("");
   const [mode, setMode] = useState<Mode>("sentences");
   const [exampleIndex, setExampleIndex] = useState(0);
+  const [dyslexia, setDyslexia] = useState(() => {
+    try {
+      return localStorage.getItem("dyslexia") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dyslexia", dyslexia);
+    try {
+      localStorage.setItem("dyslexia", dyslexia ? "1" : "0");
+    } catch {
+      return;
+    }
+  }, [dyslexia]);
 
   useEffect(() => {
     const onHash = () => setPage(currentPage());
@@ -87,6 +105,16 @@ export default function App() {
               </a>
             ))}
           </nav>
+          <button
+            type="button"
+            aria-pressed={dyslexia}
+            onClick={() => setDyslexia((value) => !value)}
+            className={`my-3 ml-auto self-center rounded border px-4 py-2 text-base font-semibold ${
+              dyslexia ? "border-green bg-green text-white hover:bg-green-hover" : "border-line bg-surface hover:bg-page"
+            }`}
+          >
+            Režim pre dyslexiu
+          </button>
         </div>
       </header>
 
@@ -230,6 +258,21 @@ function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, load
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const result = run?.results[0];
   const rendered = Boolean(run && result && !editing && !busy && run.source === text.trim());
+  const [analysis, setAnalysis] = useState<AnalysisState | null>(null);
+  const terms = analysis?.status === "done" ? analysis.data.terminy : null;
+  const flags = analysis?.status === "done" && !busy ? analysis.data.priznaky : [];
+
+  useEffect(() => {
+    if (!run) return;
+    let active = true;
+    setAnalysis({ status: "loading" });
+    analyze(run.source)
+      .then((data) => active && setAnalysis({ status: "done", data }))
+      .catch((caught: Error) => active && setAnalysis({ status: "error", message: caught instanceof TypeError ? "server nie je dostupný." : caught.message }));
+    return () => {
+      active = false;
+    };
+  }, [run]);
 
   async function submit() {
     await go(text, mode, [selected]);
@@ -264,6 +307,23 @@ function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, load
         </label>
       </Toolbar>
 
+      {flags.length > 0 && (
+        <div role="note" className="mt-8 border-l-4 border-alert bg-alert-soft px-5 py-4 text-[17px] leading-snug">
+          <p className="font-bold text-alert">Kedy ísť k lekárovi</p>
+          <p className="mt-1">Text spomína príznaky alebo stavy, pri ktorých treba vyhľadať pomoc:</p>
+          <ul className="mt-1 list-disc space-y-1 pl-6">
+            {flags.map((flag) => (
+              <li key={flag.priznak}>
+                <strong>{flag.priznak}</strong> – {flag.dovod}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2">
+            Ak máte niektorý z týchto príznakov práve teraz, nečakajte a volajte záchrannú službu <strong>155</strong> alebo <strong>112</strong>.
+          </p>
+        </div>
+      )}
+
       <div className="mt-8 grid border border-line bg-surface md:grid-cols-2">
         <section className="flex min-h-[360px] flex-col border-line md:border-r">
           <PanelHeader
@@ -274,8 +334,8 @@ function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, load
             onEdit={rendered ? edit : undefined}
           />
           {rendered && result ? (
-            <div className="flex-1 px-6 py-5 text-[19px] leading-[1.6]">
-              <SourceBody source={run!.source} result={result} />
+            <div className="flex-1 px-6 py-5 reading text-[19px] leading-[1.6]">
+              <SourceBody source={run!.source} result={result} terms={terms ?? []} />
             </div>
           ) : (
             <textarea
@@ -290,13 +350,13 @@ function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, load
                 }
               }}
               placeholder="Vložte anglický text od lekára alebo o liečbe, napríklad zo správy, letáka alebo zo štúdie."
-              className="flex-1 resize-none bg-transparent px-6 py-5 text-[19px] leading-[1.6] outline-none placeholder:text-muted/70"
+              className="flex-1 resize-none bg-transparent px-6 py-5 reading text-[19px] leading-[1.6] outline-none placeholder:text-muted/70"
             />
           )}
         </section>
         <section aria-live="polite" aria-busy={busy} className="flex min-h-[360px] flex-col border-t border-line md:border-t-0">
-          <PanelHeader title="Zjednodušený text" words={countWords(result?.simplified ?? "")} copyText={result?.simplified ?? ""} copyLabel="Kopírovať zjednodušený text" />
-          <div className="flex-1 px-6 py-5 text-[19px] leading-[1.6]">
+          <PanelHeader title="Zjednodušený text" words={countWords(result?.simplified ?? "")} copyText={toDigits(result?.simplified ?? "")} copyLabel="Kopírovať zjednodušený text" />
+          <div className="flex-1 px-6 py-5 reading text-[19px] leading-[1.6]">
             {busy ? (
               <p className="text-muted">Model pracuje…</p>
             ) : error ? (
@@ -314,7 +374,7 @@ function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, load
 
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-[17px]">
         <span className="flex items-center gap-2">
-          <span className="h-4 w-6 rounded-sm bg-term" aria-hidden /> Odborný výraz (podčiarknutý vysvetlíme po kliknutí)
+          <span className="h-4 w-6 rounded-sm bg-term" aria-hidden /> Odborný výraz (vysvetlenie z Wikipédie po kliknutí)
         </span>
         <span aria-hidden>·</span>
         <span className="flex items-center gap-2">
@@ -336,8 +396,9 @@ function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, load
 
       {run && result && !busy && (
         <>
-          <PatientNotes source={run.source} />
-          <Summary source={run.source} result={result} />
+          <AudienceVersions key={run.source} source={run.source} />
+          {analysis && <PatientNotes analysis={analysis} />}
+          <Summary source={run.source} result={result} terms={terms} />
         </>
       )}
     </>
@@ -373,7 +434,7 @@ function ComparePage({ models, modelsFailed, text, setText, mode, setMode, loadE
           onChange={(event) => setText(event.target.value)}
           placeholder="Vložte anglický odborný text."
           rows={4}
-          className="block w-full resize-y bg-transparent px-6 py-5 text-[19px] leading-[1.6] outline-none placeholder:text-muted/70"
+          className="block w-full resize-y bg-transparent px-6 py-5 reading text-[19px] leading-[1.6] outline-none placeholder:text-muted/70"
         />
       </div>
       {error && (
@@ -484,7 +545,16 @@ function AboutPage() {
       </p>
       <p className="mt-4">
         Aplikácia je určená pacientom. Človek do nej vloží text od lekára alebo text o liečbe, ktorý našiel, a dostane jednoduchšiu verziu. Odborné výrazy
-        vysvetlíme po slovensky z výkladového slovníka a podľa obsahu textu navrhneme otázky, na ktoré sa oplatí opýtať lekára.
+        vysvetlíme po slovensky a podľa obsahu textu navrhneme otázky, na ktoré sa oplatí opýtať lekára.
+      </p>
+      <p className="mt-4">
+        Odborné výrazy, štatistické údaje, nebezpečné príznaky a otázky pre lekára nájde v texte jazykový model gemma3:4b, ktorý beží lokálne cez Ollama.
+        Každý výraz vyhľadáme v slovenskej Wikipédii (ak tam nie je, v anglickej) a model ho vysvetlí iba podľa nájdeného úryvku – pri vysvetlení je
+        odkaz na zdroj. Do Wikipédie posielame iba hľadaný výraz, nie váš text. Ten istý model pripraví aj vysvetlenie celého textu po slovensky pre dieťa,
+        dospelého alebo študenta medicíny.
+      </p>
+      <p className="mt-4">
+        Čísla napísané slovami prepíšeme na číslice a režim pre dyslexiu zväčší písmo, rozostupy a riadkovanie.
       </p>
       <p className="mt-4">
         Aplikácia zároveň ukazuje, čo model s textom urobil: zvýrazní vynechaný obsah a čísla, ktoré v pôvodnom texte nie sú, a porovná čitateľnosť pred a po

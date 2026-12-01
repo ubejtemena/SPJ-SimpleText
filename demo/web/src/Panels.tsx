@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import type { SimplifyResult } from "./api";
+import type { SimplifyResult, TermInfo } from "./api";
 import { paragraphs } from "./findings";
-import { explain } from "./glossary";
-import { addedNumbers, isJargon } from "./textStats";
+import { toDigits } from "./numbers";
+import { addedNumbers } from "./textStats";
 
-const POPOVER_WIDTH = 288;
+const POPOVER_WIDTH = 300;
 
-function Term({ word, explanation }: { word: string; explanation?: string }) {
+function Term({ word, info }: { word: string; info: TermInfo }) {
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -39,7 +39,6 @@ function Term({ word, explanation }: { word: string; explanation?: string }) {
     setAt({ left: Math.max(16, Math.min(rect.left, window.innerWidth - width - 16)), top: rect.bottom + 8 });
   }
 
-  if (!explanation) return <span className="term">{word}</span>;
   return (
     <span ref={ref}>
       <button
@@ -57,42 +56,49 @@ function Term({ word, explanation }: { word: string; explanation?: string }) {
           style={{ left: at.left, top: at.top, width: Math.min(POPOVER_WIDTH, window.innerWidth - 32) }}
           className="fixed z-20 block rounded border border-line bg-surface p-3 text-[15px] leading-snug shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
         >
-          <strong className="block">{word}</strong>
-          {explanation}
+          <strong className="block">{info.termin}</strong>
+          {info.vysvetlenie || "Vo Wikipédii sme k tomuto výrazu nenašli vhodné vysvetlenie."}
+          {info.zdroj && <SourceLink source={info.zdroj} />}
         </span>
       )}
     </span>
   );
 }
 
-function Marked({ text }: { text: string }) {
+export function SourceLink({ source }: { source: NonNullable<TermInfo["zdroj"]> }) {
+  return (
+    <a href={source.url} target="_blank" rel="noreferrer" className="mt-2 block text-[14px] font-semibold text-green underline underline-offset-2">
+      Zdroj: Wikipédia{source.jazyk === "en" ? " (anglická)" : ""} – {source.nazov}
+    </a>
+  );
+}
+
+function escape(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function Marked({ text, terms }: { text: string; terms: TermInfo[] }) {
+  if (!terms.length) return <>{text}</>;
+  const pattern = new RegExp(`(?<![A-Za-z])(${[...terms].sort((a, b) => b.termin.length - a.termin.length).map((t) => escape(t.termin)).join("|")})(?![A-Za-z])`, "gi");
+  const lookup = new Map(terms.map((t) => [t.termin.toLowerCase(), t]));
   return (
     <>
-      {text.split(/(\s+)/).map((token, index) => {
-        const explanation = token.trim() ? explain(token) : undefined;
-        if (!token.trim() || (!explanation && !isJargon(token))) return <span key={index}>{token}</span>;
-        const match = token.match(/^([^A-Za-z]*)(.*?)([^A-Za-z]*)$/);
-        const [, before, core, after] = match ?? ["", "", token, ""];
-        return (
-          <span key={index}>
-            {before}
-            <Term word={core} explanation={explanation} />
-            {after}
-          </span>
-        );
+      {text.split(pattern).map((part, index) => {
+        const info = index % 2 === 1 ? lookup.get(part.toLowerCase()) : undefined;
+        return info ? <Term key={index} word={part} info={info} /> : <span key={index}>{part}</span>;
       })}
     </>
   );
 }
 
-export function SourceBody({ source, result }: { source: string; result: SimplifyResult }) {
+export function SourceBody({ source, result, terms }: { source: string; result: SimplifyResult; terms: TermInfo[] }) {
   return (
     <div className="space-y-4">
       {paragraphs(source, result).map((group, index) => (
         <p key={index}>
           {group.map((item, position) => (
             <span key={position}>
-              {item.status === "deleted" ? <span className="removed">{item.source}</span> : <Marked text={item.source} />}{" "}
+              {item.status === "deleted" ? <span className="removed">{item.source}</span> : <Marked text={item.source} terms={terms} />}{" "}
             </span>
           ))}
         </p>
@@ -120,7 +126,7 @@ function WithNumbers({ text, added }: { text: string; added: Set<string> }) {
 export function OutputBody({ source, result }: { source: string; result: SimplifyResult }) {
   const added = new Set(addedNumbers(source, result.simplified));
   const groups = paragraphs(source, result)
-    .map((group) => group.filter((item) => item.output).map((item) => item.output).join(" "))
+    .map((group) => toDigits(group.filter((item) => item.output).map((item) => item.output).join(" ")))
     .filter(Boolean);
   if (!groups.length) return <p className="text-muted">Model by celý text vynechal.</p>;
   return (

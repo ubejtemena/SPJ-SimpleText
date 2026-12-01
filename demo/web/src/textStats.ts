@@ -1,3 +1,5 @@
+import { toDigits } from "./numbers";
+
 const WORD = /[A-Za-z][A-Za-z'-]*/g;
 const NUMBER = /\d+(?:[.,]\d+)*%?/g;
 
@@ -35,44 +37,8 @@ function numbers(text: string): Map<string, string> {
 }
 
 export function addedNumbers(source: string, output: string): string[] {
-  const before = numbers(source);
-  return [...numbers(output)].filter(([key]) => !before.has(key)).map(([, raw]) => raw);
-}
-
-const JARGON_SUFFIX = /(?:itis|osis|emia|aemia|ectomy|ology|ological|ase|ism|aceous|genic|pathy|plasty|scopy|trophy|therapy|ants?)$/i;
-const COMMON_LONG = new Set([
-  "information",
-  "additional",
-  "especially",
-  "everything",
-  "important",
-  "population",
-  "particularly",
-  "evaluated",
-  "different",
-  "everyone",
-  "university",
-  "identified",
-  "available",
-  "considered",
-  "generally",
-  "previously",
-  "individual",
-  "individuals",
-  "education",
-  "activity",
-  "activities",
-  "experienced",
-  "comparisons",
-  "comparison",
-]);
-
-export function isJargon(word: string): boolean {
-  const clean = word.replace(/[^A-Za-z]/g, "");
-  if (clean.length < 3) return false;
-  if (/^[A-Z]{2,}s?$/.test(clean)) return true;
-  if (COMMON_LONG.has(clean.toLowerCase())) return false;
-  return syllables(clean) >= 4 || (clean.length >= 8 && JARGON_SUFFIX.test(clean));
+  const before = numbers(toDigits(source));
+  return [...numbers(toDigits(output))].filter(([key]) => !before.has(key)).map(([, raw]) => raw);
 }
 
 export function formatNumber(value: number, digits = 0): string {

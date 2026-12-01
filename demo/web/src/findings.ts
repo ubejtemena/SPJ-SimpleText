@@ -1,5 +1,4 @@
-import type { SentenceStatus, SimplifyResult } from "./api";
-import { isJargon } from "./textStats";
+import type { SentenceStatus, SimplifyResult, TermInfo } from "./api";
 
 export interface Segment {
   source: string;
@@ -28,15 +27,9 @@ export function paragraphs(source: string, result: SimplifyResult): Segment[][] 
   return groups.filter((group) => group.length);
 }
 
-function wordList(text: string): string[] {
-  return (text.match(/[A-Za-z][A-Za-z'-]*/g) ?? []).map((word) => word.toLowerCase());
-}
-
-export function jargonStats(source: string, output: string) {
-  const terms = [...new Set((source.match(/\S+/g) ?? []).filter(isJargon).map((token) => token.replace(/[^A-Za-z-]/g, "").toLowerCase()))];
-  const remaining = new Set(wordList(output));
-  const replaced = terms.filter((term) => !remaining.has(term));
-  return { total: terms.length, replaced: replaced.length };
+export function termStats(terms: TermInfo[], output: string) {
+  const lower = output.toLowerCase();
+  return { total: terms.length, replaced: terms.filter((t) => !lower.includes(t.termin.toLowerCase())).length };
 }
 
 const FEMININE = ["", "Jedna", "Dve", "Tri", "Štyri"];
