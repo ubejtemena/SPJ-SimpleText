@@ -13,6 +13,7 @@
   --removed: #dfe2e8;
   --removed-mark: #b8bfcc;
   --alert: #b3261e;
+  --alert-soft: #fbeceb;
   --logo: #0e5130;
 }
 
@@ -28,6 +29,7 @@
   --color-removed: var(--removed);
   --color-removed-mark: var(--removed-mark);
   --color-alert: var(--alert);
+  --color-alert-soft: var(--alert-soft);
   --font-sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
 }
 
@@ -75,4 +77,32 @@ body {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+html.dyslexia {
+  --page: #faf6ea;
+  --surface: #fffdf5;
+}
+
+html.dyslexia body {
+  font-family: Verdana, Tahoma, "Segoe UI", sans-serif;
+  letter-spacing: 0.03em;
+  word-spacing: 0.12em;
+}
+
+html.dyslexia .reading {
+  font-size: 21px;
+  line-height: 1.9;
+}
+
+html.dyslexia main p,
+html.dyslexia main li,
+html.dyslexia main dd {
+  line-height: 1.75;
+  max-width: 70ch;
+}
+
+html.dyslexia em,
+html.dyslexia i {
+  font-style: normal;
 }

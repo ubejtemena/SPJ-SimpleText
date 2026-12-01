@@ -18,6 +18,8 @@ sys.path.insert(0, str(ROOT / "baseline"))
 
 from gpt_baseline import prepare_tokenizer, prompt_ids
 
+from assistant import AUDIENCES, Assistant
+
 STATIC_DIR = Path(__file__).resolve().parent / "web" / "dist"
 SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
 MAX_INPUT_CHARS = 6000
@@ -125,7 +127,7 @@ def collect_results() -> list[dict]:
     return rows
 
 
-def make_handler(simplifiers: dict[str, Simplifier]):
+def make_handler(simplifiers: dict[str, Simplifier], assistant: Assistant):
     class Handler(BaseHTTPRequestHandler):
         def send_body(self, status: int, body: bytes, content_type: str) -> None:
             self.send_response(status)
@@ -151,13 +153,16 @@ def make_handler(simplifiers: dict[str, Simplifier]):
             self.send_body(200, target.read_bytes(), mimetypes.guess_type(target.name)[0] or "application/octet-stream")
 
         def do_POST(self) -> None:
-            if not self.path.startswith("/api/simplify"):
+            endpoint = self.path.split("?")[0]
+            if endpoint not in ("/api/simplify", "/api/analyze", "/api/audience"):
                 return self.send_json(404, {"error": "Unknown endpoint."})
             try:
                 payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
             except ValueError:
                 return self.send_json(400, {"error": "Request body must be JSON."})
             text = str(payload.get("text", "")).strip()
+            if endpoint != "/api/simplify":
+                return self.assist(endpoint, text, payload)
             mode = "whole" if payload.get("mode") == "whole" else "sentences"
             if not text:
                 return self.send_json(400, {"error": "Text is empty."})
@@ -168,6 +173,21 @@ def make_handler(simplifiers: dict[str, Simplifier]):
             if unknown:
                 return self.send_json(400, {"error": f"Unknown model: {', '.join(unknown)}."})
             self.send_json(200, {"results": [simplifiers[model_id].simplify(text, mode) for model_id in requested]})
+
+        def assist(self, endpoint: str, text: str, payload: dict) -> None:
+            if not text or len(text) > MAX_INPUT_CHARS:
+                return self.send_json(400, {"error": "Text is empty or too long."})
+            try:
+                if endpoint == "/api/analyze":
+                    return self.send_json(200, assistant.analyze(text))
+                kind = payload.get("audience")
+                if kind not in AUDIENCES:
+                    return self.send_json(400, {"error": "Unknown audience."})
+                self.send_json(200, assistant.audience(text, kind))
+            except OSError:
+                self.send_json(503, {"error": f"Jazykový model {assistant.model} nie je dostupný. Spustite Ollama ({assistant.ollama_url})."})
+            except (KeyError, ValueError):
+                self.send_json(502, {"error": "Jazykový model vrátil neplatnú odpoveď, skúste to znova."})
 
     return Handler
 
@@ -181,6 +201,8 @@ def main() -> None:
     parser.add_argument("--num-beams", type=int, default=4)
     parser.add_argument("--max-source-length", type=int, default=512)
     parser.add_argument("--max-target-length", type=int, default=128)
+    parser.add_argument("--ollama", default="http://127.0.0.1:11434")
+    parser.add_argument("--llm", default="gemma3:4b")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     device = args.device if args.device != "auto" else "cuda" if torch.cuda.is_available() else "cpu"
@@ -191,7 +213,7 @@ def main() -> None:
             name, path = Path(spec).name, spec
         simplifiers[name] = Simplifier(name, Path(path), device, args.num_beams, args.max_source_length, args.max_target_length)
         print(f"Loaded {name} ({simplifiers[name].info()['kind']}, {device})", flush=True)
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(simplifiers))
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(simplifiers, Assistant(args.ollama, args.llm)))
     print(f"Serving on http://{args.host}:{args.port}", flush=True)
     server.serve_forever()
 

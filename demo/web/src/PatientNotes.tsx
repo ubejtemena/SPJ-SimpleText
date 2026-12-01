@@ -1,72 +1,104 @@
-import { CopyButton } from "./Panels";
-import { glossaryFor, explain, normalizeTerm } from "./glossary";
-import { isJargon } from "./textStats";
+import type { Analysis } from "./api";
+import { CopyButton, SourceLink } from "./Panels";
 
-const RULES: [RegExp, string][] = [
-  [/\b(anticoagula\w*|warfarin|apixaban|rivaroxaban|dabigatran|edoxaban|vkas?|doacs?|bleeding)\b/i, "Aké mám pri tomto lieku riziko krvácania a na čo si mám dávať pozor?"],
-  [/\b(adverse|side[- ]effects?|harms?|complications?|toxicity)\b/i, "Aké vedľajšie účinky môžem čakať a čo mám robiť, keď sa objavia?"],
-  [/\b(hypertension|blood pressure|systolic|diastolic|antihypertensive)\b/i, "Aký krvný tlak je pre mňa cieľový a ako často si ho mám merať?"],
-  [/\b(surgery|surgical|operation|operative)\b/i, "Aké sú výhody a riziká operácie oproti inej liečbe?"],
-  [/\b(dose|dosage|doses|mg|daily)\b/i, "Akú dávku mám užívať, ako dlho a čo mám robiť, keď dávku vynechám?"],
-  [/\b(mortality|death|deaths|died|survival)\b/i, "Čo tieto údaje o úmrtnosti znamenajú pre mňa?"],
-  [/\b(low|very low|moderate)[- ](certainty|quality)\b/i, "Výsledky majú nízku istotu. Môže sa odporúčanie ešte zmeniť?"],
-  [/\b(trials?|rcts?|randomi[sz]ed|studies|review)\b/i, "Týka sa tento výskum aj ľudí ako ja, napríklad v mojom veku a s mojimi chorobami?"],
-];
+export type AnalysisState = { status: "loading" } | { status: "error"; message: string } | { status: "done"; data: Analysis };
 
-const ALWAYS = "Je táto liečba vhodná práve pre mňa a aké mám iné možnosti?";
+export function PatientNotes({ analysis }: { analysis: AnalysisState }) {
+  if (analysis.status === "loading") {
+    return (
+      <section aria-live="polite" className="mt-10 border-t border-line pt-8 text-muted">
+        Jazykový model hľadá v texte odborné výrazy, štatistiku a príznaky a výrazy vyhľadáva vo Wikipédii…
+      </section>
+    );
+  }
+  if (analysis.status === "error") {
+    return (
+      <section role="alert" className="mt-10 border-t border-line pt-8 text-alert">
+        Vysvetlenia sa nepodarilo pripraviť: {analysis.message}
+      </section>
+    );
+  }
 
-function questionsFor(text: string): string[] {
-  const questions = RULES.filter(([pattern]) => pattern.test(text)).map(([, question]) => question);
-  const unknown = [
-    ...new Set(
-      (text.match(/\S+/g) ?? [])
-        .filter((token) => isJargon(token) && !explain(token))
-        .map((token) => token.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "")),
-    ),
-  ].slice(0, 2);
-  return [...questions.slice(0, 4), ...unknown.map((term) => `Čo znamená výraz „${term}“?`), ALWAYS];
-}
-
-export function PatientNotes({ source }: { source: string }) {
-  const glossary = glossaryFor(source);
-  const questions = questionsFor(source);
-  const display = (term: string) => {
-    const word = (source.match(/\S+/g) ?? []).find((token) => normalizeTerm(token) === term) ?? term;
-    return word.replace(/^[^A-Za-z]+|[^A-Za-z-]+$/g, "");
-  };
+  const { terminy, statistika, otazky, model, pre_mna } = analysis.data;
+  const explained = terminy.filter((t) => t.vysvetlenie);
+  const meaning = [
+    ["Čo to znamená", pre_mna.co_znamena],
+    ["Komu je to dôležité", pre_mna.komu_dolezite],
+    ["Je dôvod na obavy?", pre_mna.obavy],
+  ].filter(([, text]) => text.trim());
 
   return (
-    <section className="mt-10 grid gap-10 border-t border-line pt-8 lg:grid-cols-2 lg:gap-0">
-      <div className="lg:border-r lg:border-line lg:pr-10">
-        <h2 className="label">Vysvetlenie výrazov</h2>
-        {glossary.length ? (
-          <dl className="mt-5 space-y-4 text-[17px] leading-snug">
-            {glossary.slice(0, 10).map((item) => (
-              <div key={item.term}>
-                <dt className="inline font-bold">{display(item.term)}</dt>
-                <dd className="inline">: {item.explanation}</dd>
+    <>
+      {meaning.length > 0 && (
+        <section className="mt-10 border-t border-line pt-8">
+          <h2 className="label">Čo to znamená pre mňa</h2>
+          <dl className="mt-5 grid gap-x-10 gap-y-5 text-[17px] leading-snug md:grid-cols-3">
+            {meaning.map(([title, text]) => (
+              <div key={title}>
+                <dt className="font-bold">{title}</dt>
+                <dd className="mt-1">{text}</dd>
               </div>
             ))}
           </dl>
-        ) : (
-          <p className="mt-5 text-muted">V texte sme nenašli výrazy, ktoré máme vo výkladovom slovníku.</p>
-        )}
-      </div>
-      <div className="lg:pl-10">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="label">Na čo sa opýtať lekára</h2>
-          <CopyButton text={questions.map((question) => `- ${question}`).join("\n")} label="Kopírovať otázky" />
+          <p className="mt-4 text-[15px] text-muted">Je to všeobecné zhrnutie textu, nie posúdenie vášho zdravotného stavu. O svojej situácii sa poraďte s lekárom.</p>
+        </section>
+      )}
+      {statistika.length > 0 && (
+        <section className="mt-10 border-t border-line pt-8">
+          <h2 className="label">Čísla a štatistika po ľudsky</h2>
+          <dl className="mt-5 grid gap-x-10 gap-y-4 text-[17px] leading-snug md:grid-cols-2">
+            {statistika.map((note, index) => (
+              <div key={index}>
+                <dt className="font-bold">{note.povodne}</dt>
+                <dd className="mt-0.5">{note.vysvetlenie}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      <section className="mt-10 grid gap-10 border-t border-line pt-8 lg:grid-cols-2 lg:gap-0">
+        <div className="lg:border-r lg:border-line lg:pr-10">
+          <h2 className="label">Vysvetlenie výrazov</h2>
+          {explained.length ? (
+            <dl className="mt-5 space-y-4 text-[17px] leading-snug">
+              {explained.map((item) => (
+                <div key={item.termin}>
+                  <dt className="font-bold">{item.termin}</dt>
+                  <dd className="mt-0.5">
+                    {item.vysvetlenie}
+                    {item.zdroj && <SourceLink source={item.zdroj} />}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-5 text-muted">Pre výrazy v texte sa vo Wikipédii nenašlo vhodné vysvetlenie.</p>
+          )}
+          {terminy.length > explained.length && (
+            <p className="mt-4 text-[15px] text-muted">
+              Bez vysvetlenia: {terminy.filter((t) => !t.vysvetlenie).map((t) => t.termin).join(", ")}.
+            </p>
+          )}
         </div>
-        <ul className="mt-5 space-y-3 text-[17px] leading-snug">
-          {questions.map((question) => (
-            <li key={question} className="flex gap-3">
-              <span className="mt-[7px] size-2 shrink-0 rounded-full bg-green" aria-hidden />
-              {question}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-6 text-[15px] text-muted">Otázky si skopírujte a vezmite na najbližšiu návštevu. Aplikácia nenahrádza radu lekára.</p>
-      </div>
-    </section>
+        <div className="lg:pl-10">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="label">Na čo sa opýtať lekára</h2>
+            <CopyButton text={otazky.map((question) => `- ${question}`).join("\n")} label="Kopírovať otázky" />
+          </div>
+          <ul className="mt-5 space-y-3 text-[17px] leading-snug">
+            {otazky.map((question) => (
+              <li key={question} className="flex gap-3">
+                <span className="mt-[7px] size-2 shrink-0 rounded-full bg-green" aria-hidden />
+                {question}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 text-[15px] text-muted">Otázky si skopírujte a vezmite na najbližšiu návštevu. Aplikácia nenahrádza radu lekára.</p>
+        </div>
+      </section>
+      <p className="mt-4 text-[15px] text-muted">
+        Výrazy, štatistiku, príznaky a otázky pripravil jazykový model {model}. Výrazy vysvetľuje iba podľa úryvku z Wikipédie, ktorý je uvedený ako zdroj.
+      </p>
+    </>
   );
 }
