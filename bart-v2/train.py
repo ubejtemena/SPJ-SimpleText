@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import numbers
 import platform
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -20,6 +22,55 @@ from common import (
     sha256_file,
 )
 from baseline import load_transformers
+
+
+def normalize_generated_token_ids(
+    sequences: Any, vocab_size: int, pad_token_id: int | None
+) -> list[list[int]]:
+    if pad_token_id is None:
+        raise ValueError("Tokenizer must define a pad token to decode predictions")
+    if hasattr(sequences, "tolist"):
+        sequences = sequences.tolist()
+    if not isinstance(sequences, (list, tuple)):
+        raise TypeError("Generated predictions must be a batch of token-id sequences")
+
+    normalized: list[list[int]] = []
+    ignored_count = 0
+    for row_index, sequence in enumerate(sequences):
+        if hasattr(sequence, "tolist"):
+            sequence = sequence.tolist()
+        if not isinstance(sequence, (list, tuple)):
+            raise TypeError(
+                f"Generated prediction at row {row_index} is not a token-id sequence"
+            )
+        tokens: list[int] = []
+        for token_index, token in enumerate(sequence):
+            if not isinstance(token, numbers.Integral):
+                raise TypeError(
+                    "Generated prediction token at "
+                    f"({row_index}, {token_index}) is not an integer: {token!r}"
+                )
+            token_id = int(token)
+            if token_id == -100:
+                token_id = pad_token_id
+                ignored_count += 1
+            elif token_id < 0 or token_id >= vocab_size:
+                raise ValueError(
+                    "Generated prediction token at "
+                    f"({row_index}, {token_index}) is outside the tokenizer "
+                    f"vocabulary: {token_id} (vocabulary size {vocab_size})"
+                )
+            tokens.append(token_id)
+        normalized.append(tokens)
+
+    if ignored_count:
+        warnings.warn(
+            f"Replaced {ignored_count} -100 padding values in generated predictions "
+            "with the tokenizer pad token before decoding.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    return normalized
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -131,6 +182,9 @@ def main() -> None:
             [token if token != -100 else tokenizer.pad_token_id for token in row]
             for row in labels
         ]
+        predictions = normalize_generated_token_ids(
+            predictions, len(tokenizer), tokenizer.pad_token_id
+        )
         decoded_predictions = tokenizer.batch_decode(
             predictions, skip_special_tokens=True
         )
