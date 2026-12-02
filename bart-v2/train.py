@@ -1,4 +1,4 @@
-"""Fine-tune BART-large with generation-based validation and best-SARI selection."""
+"""Fine-tune BART-large with validation and controlled checkpoint selection."""
 
 from __future__ import annotations
 
@@ -85,18 +85,24 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--validation-limit", type=int, default=0, help="Smoke tests only"
     )
-    parser.add_argument("--epochs", type=float, default=3.0)
+    parser.add_argument("--epochs", type=float, default=6.0)
     parser.add_argument("--max-steps", type=int, default=-1)
-    parser.add_argument("--learning-rate", type=float, default=3e-5)
-    parser.add_argument("--batch-size", type=int, default=1)
-    parser.add_argument("--gradient-accumulation-steps", type=int, default=8)
-    parser.add_argument("--weight-decay", type=float, default=0.01)
+    parser.add_argument("--learning-rate", type=float, default=2e-5)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--gradient-accumulation-steps", type=int, default=1)
+    parser.add_argument("--weight-decay", type=float, default=0.05)
     parser.add_argument("--max-source-length", type=int)
     parser.add_argument("--max-target-length", type=int)
     parser.add_argument("--generation-beams", type=int, default=4)
     parser.add_argument("--logging-steps", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--fp16", action="store_true")
+    parser.add_argument(
+        "--checkpoint-metric",
+        choices=("eval_loss", "sari"),
+        default="eval_loss",
+        help="Controlled comparison default; eval_loss matches BART-base",
+    )
     return parser
 
 
@@ -216,8 +222,8 @@ def main() -> None:
         logging_steps=args.logging_steps,
         save_total_limit=2,
         load_best_model_at_end=True,
-        metric_for_best_model="sari",
-        greater_is_better=True,
+        metric_for_best_model=args.checkpoint_metric,
+        greater_is_better=args.checkpoint_metric == "sari",
         predict_with_generate=True,
         generation_max_length=args.max_target_length,
         generation_num_beams=args.generation_beams,
@@ -259,6 +265,7 @@ def main() -> None:
         "batch_size": args.batch_size,
         "gradient_accumulation_steps": args.gradient_accumulation_steps,
         "weight_decay": args.weight_decay,
+        "checkpoint_metric": args.checkpoint_metric,
         "max_source_length": args.max_source_length,
         "max_target_length": args.max_target_length,
         "generation_beams": args.generation_beams,

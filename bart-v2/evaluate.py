@@ -39,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--limit", type=int, default=0, help="Limit examples for smoke tests"
     )
-    parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--max-source-length", type=int)
     parser.add_argument("--max-new-tokens", type=int)
     parser.add_argument("--num-beams", type=int, default=4)
@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--metrics",
         nargs="+",
         choices=("sari", "bleu", "bertscore", "lens"),
-        default=("sari", "bleu"),
+        default=("sari", "bleu", "bertscore"),
     )
     parser.add_argument("--output-dir", type=Path)
     return parser
@@ -131,6 +131,10 @@ def main() -> None:
             for text in tokenizer.batch_decode(generated, skip_special_tokens=True)
         )
         print(f"Generated {len(predictions)}/{len(records)}", flush=True)
+
+    del model
+    if device.startswith("cuda"):
+        torch.cuda.empty_cache()
 
     references = [row["reference"] for row in records]
     metrics = calculate_metrics(
