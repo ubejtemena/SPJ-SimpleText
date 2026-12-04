@@ -89,6 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-steps", type=int, default=-1)
     parser.add_argument("--learning-rate", type=float, default=2e-5)
     parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--eval-batch-size", type=int, default=1)
     parser.add_argument("--gradient-accumulation-steps", type=int, default=1)
     parser.add_argument("--weight-decay", type=float, default=0.05)
     parser.add_argument("--max-source-length", type=int)
@@ -114,10 +115,13 @@ def main() -> None:
     if args.max_steps == 0 or args.max_steps < -1:
         parser.error("--max-steps must be -1 or positive")
     if min(
-        args.batch_size, args.gradient_accumulation_steps, args.generation_beams
+        args.batch_size,
+        args.eval_batch_size,
+        args.gradient_accumulation_steps,
+        args.generation_beams,
     ) < 1:
         parser.error(
-            "batch size, gradient accumulation, and generation beams must be positive"
+            "batch sizes, gradient accumulation, and generation beams must be positive"
         )
 
     default_source_length, default_target_length = TASK_LENGTHS[args.task]
@@ -207,13 +211,14 @@ def main() -> None:
         args.output_dir or PROJECT_ROOT / "bart-v2" / "checkpoints" / args.task
     )
     output_dir.mkdir(parents=True, exist_ok=True)
+    tokenizer.save_pretrained(str(output_dir))
     training_args = Seq2SeqTrainingArguments(
         output_dir=str(output_dir),
         num_train_epochs=args.epochs,
         max_steps=args.max_steps,
         learning_rate=args.learning_rate,
         per_device_train_batch_size=args.batch_size,
-        per_device_eval_batch_size=args.batch_size,
+        per_device_eval_batch_size=args.eval_batch_size,
         gradient_accumulation_steps=args.gradient_accumulation_steps,
         weight_decay=args.weight_decay,
         evaluation_strategy="epoch",
@@ -263,6 +268,7 @@ def main() -> None:
         "max_steps": args.max_steps,
         "learning_rate": args.learning_rate,
         "batch_size": args.batch_size,
+        "eval_batch_size": args.eval_batch_size,
         "gradient_accumulation_steps": args.gradient_accumulation_steps,
         "weight_decay": args.weight_decay,
         "checkpoint_metric": args.checkpoint_metric,
