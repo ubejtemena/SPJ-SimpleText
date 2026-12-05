@@ -1,0 +1,25 @@
+{
+  "task": "document",
+  "split": "val",
+  "model": "/content/drive/MyDrive/SPJ-SimpleText/bart-document-model",
+  "data_file": "data/cochrane_docs_val.csv",
+  "data_sha256": "7fa0399e36cbb181cf811411642dfb4bfc89691b93eb8ff2d9a03e52fd4d060c",
+  "example_count": 500,
+  "metrics": {
+    "sari": 39.130689514387036,
+    "bleu": 11.722754621814945
+  },
+  "metric_versions": {
+    "bleu": "2.4.3"
+  },
+  "sari_definition": "local implementation; lowercase whitespace tokens; sentence-level mean; one reference; 1-4 gram orders",
+  "evaluation_settings": {
+    "seed": 42,
+    "batch_size": 8,
+    "max_source_length": 1024,
+    "max_target_length": 256,
+    "num_beams": 4
+  },
+  "python_version": "3.13.16",
+  "predictions_file": "/content/drive/MyDrive/SPJ-SimpleText/bart-document-test/document_val_predictions.csv"
+}
