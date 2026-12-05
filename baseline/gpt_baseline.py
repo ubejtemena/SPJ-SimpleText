@@ -109,6 +109,8 @@ def train(args: argparse.Namespace) -> None:
     tokenizer = prepare_tokenizer(AutoTokenizer.from_pretrained(args.model_name, revision=args.revision))
     model = AutoModelForCausalLM.from_pretrained(args.model_name, revision=args.revision)
     model.config.pad_token_id = tokenizer.pad_token_id
+    if args.gradient_checkpointing:
+        model.config.use_cache = False
     suffix_length = len(tokenizer(PROMPT_SUFFIX, add_special_tokens=False)["input_ids"])
     max_source_length = context_limit(model, args.max_source_length, args.max_target_length, suffix_length)
 
@@ -133,6 +135,8 @@ def train(args: argparse.Namespace) -> None:
         learning_rate=args.learning_rate,
         per_device_train_batch_size=args.batch_size,
         per_device_eval_batch_size=args.batch_size,
+        gradient_accumulation_steps=args.gradient_accumulation_steps,
+        gradient_checkpointing=args.gradient_checkpointing,
         weight_decay=args.weight_decay,
         warmup_ratio=args.warmup_ratio,
         eval_strategy="epoch",
@@ -157,6 +161,7 @@ def train(args: argparse.Namespace) -> None:
         data_collator=make_collator(torch, tokenizer.pad_token_id),
     )
     trainer.train()
+    model.config.use_cache = True
     trainer.save_model(str(output_dir))
     tokenizer.save_pretrained(str(output_dir))
     history = [entry for entry in trainer.state.log_history if "loss" in entry or "eval_loss" in entry]
@@ -170,6 +175,8 @@ def train(args: argparse.Namespace) -> None:
         "epochs": args.epochs,
         "learning_rate": args.learning_rate,
         "batch_size": args.batch_size,
+        "gradient_accumulation_steps": args.gradient_accumulation_steps,
+        "gradient_checkpointing": args.gradient_checkpointing,
         "weight_decay": args.weight_decay,
         "warmup_ratio": args.warmup_ratio,
         "max_source_length": max_source_length,
@@ -293,6 +300,8 @@ def build_parser() -> argparse.ArgumentParser:
     train_parser.add_argument("--epochs", type=float, default=3.0)
     train_parser.add_argument("--learning-rate", type=float, default=5e-5)
     train_parser.add_argument("--batch-size", type=int, default=8)
+    train_parser.add_argument("--gradient-accumulation-steps", type=int, default=1)
+    train_parser.add_argument("--gradient-checkpointing", action="store_true")
     train_parser.add_argument("--weight-decay", type=float, default=0.01)
     train_parser.add_argument("--warmup-ratio", type=float, default=0.05)
     train_parser.add_argument("--max-source-length", type=int)

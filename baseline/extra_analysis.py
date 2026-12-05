@@ -62,6 +62,7 @@ out = {}
 sent = {
     "BART-base beh 1": "baseline/bart_sentence_results_1/sentence_test_predictions.csv",
     "BART-base beh 2": "baseline/bart_sentence_results_2/sentence_test_predictions.csv",
+    "BART-large": "bart-v2/sentence_results/sentence_test/predictions.csv",
     "GPT-2 medium": "baseline/gpt2_sentence_results/sentence_test_predictions.csv",
     "Llama-3.2-3B": "llama/results/sent3b_test_preds.csv",
     "Qwen3-4B": "qwen-baseline/results/sentence_test_predictions.csv",
@@ -99,6 +100,8 @@ docs = {
     "BART-base (val)": "baseline/bart_document_results/document_val_predictions.csv",
     "Qwen3-4B zero-shot (val)": "qwen/results/document/zeroshot_v2_val/predictions.csv",
     "Qwen3-4B QLoRA (val)": "qwen/results/document/finetuned_v2_val/predictions.csv",
+    "BART-base (test)": "baseline/bart_document_results/document_test_predictions.csv",
+    "GPT-2 medium (test)": "baseline/gpt2_document_results/document_test_predictions.csv",
     "Llama-3.2-3B (test)": "llama/results/doc3b_test_preds.csv",
     "Qwen3-4B QLoRA (test)": "qwen/results/document/finetuned_v2_test/predictions.csv",
 }
@@ -119,5 +122,11 @@ ids_q, s_q = dsari["Qwen3-4B QLoRA (test)"]
 order = {pid: i for i, pid in enumerate(ids_l)}
 paired = [s_q[i] - s_l[order[pid]] for i, pid in enumerate(ids_q) if pid in order]
 out["doc_paired_qwen_minus_llama"] = {"n": len(paired), "ci": boot(paired)}
+out["doc_paired_qwen_minus"] = {}
+for name in ("BART-base (test)", "GPT-2 medium (test)"):
+    ids, scores = dsari[name]
+    order = {pid: i for i, pid in enumerate(ids)}
+    diff = [s_q[i] - scores[order[pid]] for i, pid in enumerate(ids_q) if pid in order]
+    out["doc_paired_qwen_minus"][name] = {"n": len(diff), "ci": boot(diff)}
 json.dump(out, open(sys.argv[1], "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-print(json.dumps(out, indent=1, ensure_ascii=False))
+print(json.dumps(out, indent=1))

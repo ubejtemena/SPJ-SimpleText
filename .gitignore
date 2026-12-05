@@ -31,3 +31,5 @@ tmp/
 demo/web/node_modules/
 demo/web/dist/
 *.tsbuildinfo
+deploy/huggingface/deployment-bundle.zip
+deploy/huggingface/deployment-bundle.zip
