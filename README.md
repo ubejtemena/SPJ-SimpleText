@@ -4,14 +4,16 @@ This project implements reproducible baselines for CLEF SimpleText
 Task 1: automatically rewriting complex biomedical text into
 language intended for patients and other non-specialists.
 
-The project evaluates three pretrained language models:
+The project evaluates five pretrained language models:
 
 - BART-base
+- BART-large (sentences, see [`bart-v2/`](bart-v2/README.md))
+- GPT-2 medium
 - Llama-3.2-3B-Instruct
 - Qwen3-4B
 
 BART uses an encoder-decoder Transformer architecture, while
-Llama and Qwen use decoder-only Transformer architectures.
+GPT-2, Llama and Qwen use decoder-only Transformer architectures.
 
 Each model uses separate training checkpoints and evaluation
 runs for sentence-level and document-level text simplification.
@@ -584,7 +586,30 @@ python baseline/extra_analysis.py baseline/extra_analysis.json
 
 Artifacts: [metrics](baseline/gpt2_sentence_results/sentence_test_metrics.json),
 [predictions](baseline/gpt2_sentence_results/sentence_test_predictions.csv),
-[metrics on non-empty references for BART, GPT-2 and Llama](baseline/nonempty_metrics.json).
+[metrics on non-empty references for BART, BART-large, GPT-2 and Llama](baseline/nonempty_metrics.json).
+
+### Experiment 6: BART-large sentence simplification
+
+This experiment fine-tuned `facebook/bart-large` (406M parameters) with the
+scripts in [`bart-v2/`](bart-v2/README.md): 6 epochs, learning rate `2e-5`,
+batch size 8, weight decay 0.05, source/target limits 512/128 tokens, and the
+checkpoint with the lowest validation loss. The model is published as
+[`nikameskhi21/spj-simpletext-bart-large-sentence2`](https://huggingface.co/nikameskhi21/spj-simpletext-bart-large-sentence2).
+
+Test evaluation (1,512 sentences, beam search with 4 beams), with BERTScore
+recomputed in the same environment as the other models:
+
+| Subset | SARI | BLEU | BERTScore F1 |
+|---|---:|---:|---:|
+| All test examples | 28.60 | 24.83 | 56.31 |
+| Non-empty references (932) | 32.89 | 31.10 | 91.36 |
+
+BART-large has the highest SARI of all sentence models. It copies the source
+in 517 (34.2%) of 1,512 cases and returns 35 empty outputs, 20 of them for an
+empty reference.
+
+Artifacts: [metrics](bart-v2/sentence_results/sentence_test/metrics.json),
+[predictions](bart-v2/sentence_results/sentence_test/predictions.csv).
 
 
 ## Experiments with document simplification
@@ -626,6 +651,23 @@ interval 0.19 to 1.82), while the model says “an average of 1.58 (95%).” Thi
 changes a clinically important number and drops its interval. The example
 shows why the metric gains do not make these outputs suitable for clinical use
 without factual review.
+
+#### Held-out test evaluation
+
+The same model was evaluated on the 502 test abstracts (beam search with 4
+beams). BERTScore was computed afterwards with `baseline/nonempty_metrics.py`.
+
+| System | SARI | BLEU | BERTScore F1 |
+|---|---:|---:|---:|
+| BART predictions | 38.71 | 12.21 | 86.38 |
+| Copy source unchanged | 8.68 | 14.63 | – |
+
+Test predictions average 164.7 words (370.2 per source, 228.5 per
+reference); one prediction exactly copies its source. The model is published as
+[`nikameskhi21/spj-simpletext-bart-base-document`](https://huggingface.co/nikameskhi21/spj-simpletext-bart-base-document).
+
+Artifacts: [test metrics](baseline/bart_document_results/document_test_metrics.json),
+[test predictions](baseline/bart_document_results/document_test_predictions.csv).
 
 ### Experiment 2: Llama document simplification
 
@@ -839,6 +881,53 @@ medical factual correctness, or clinical safety.
 - [Run configuration](qwen/configs/run_config.json)
 - [Trainer state](qwen/configs/trainer_state.json)
 
+### Experiment 4: GPT-2 document simplification
+
+`baseline/gpt_baseline.py` was also used to fine-tune `gpt2-medium` on the
+document data, with the same prompt format and target-only loss as the
+sentence experiment.
+
+| Setting | Value |
+|---|---|
+| Model | `gpt2-medium` |
+| Epochs / batch size / seed | 3 / 2 with 4 accumulation steps / 42 |
+| Learning rate / weight decay / warmup | `5e-5` / 0.01 / 5% |
+| Precision | FP16, gradient checkpointing |
+| Source / target token limit | 763 / 256 |
+| GPU | NVIDIA RTX 4080 Laptop (12 GB), training 51 min |
+| Checkpoint selection | Lowest validation loss |
+
+GPT-2 has a 1,024-token context, so the script lowers the requested 1,024-token
+source limit to 763 tokens to leave room for the prompt and the 256-token target.
+
+| Epoch | Validation loss |
+|---:|---:|
+| 1 | 1.8284 |
+| 2 | 1.7915 |
+| 3 | **1.7900** |
+
+Test evaluation (502 abstracts, beam search with 4 beams):
+
+| SARI | BLEU | BERTScore F1 |
+|---:|---:|---:|
+| 36.32 | 11.73 | 85.49 |
+
+Unlike on sentences, GPT-2 rewrites the abstracts: it copies the source in
+only 14 of 502 cases, and predictions average 166.3 words against 370.2 per
+source.
+
+Train and evaluate:
+
+```powershell
+cd baseline
+python gpt_baseline.py train --task document --model-name gpt2-medium --output-dir ../runs/gpt2-medium-document --batch-size 2 --gradient-accumulation-steps 4 --gradient-checkpointing --fp16
+python gpt_baseline.py evaluate --task document --split test --model-path ../runs/gpt2-medium-document --batch-size 2
+python plot_losses.py ../runs/gpt2-medium-document --output-dir gpt2_document_results
+```
+
+Artifacts: [metrics](baseline/gpt2_document_results/document_test_metrics.json),
+[predictions](baseline/gpt2_document_results/document_test_predictions.csv).
+
 
 
 ## Evaluate
@@ -978,7 +1067,12 @@ The interactive mode uses existing trained adapters
 and does not require additional training.
 
 Model adapters and training checkpoints are not
-included in the Git repository.
+included in the Git repository. The final adapters are
+published on Hugging Face:
+`fylypredkin/Llama-3.2-3B-SimpleText-Sentence`,
+`fylypredkin/Llama-3.2-3B-SimpleText-Document`,
+`fylypredkin/Qwen3-4B-SimpleText-Sentence` and
+`fylypredkin/Qwen3-4B-SimpleText-Document`.
 
 
 ## Web demo
@@ -986,8 +1080,8 @@ included in the Git repository.
 `demo/` contains a local web app for patients (Slovak UI, English input). The
 fine-tuned model simplifies the text and a local LLM explains it.
 
-- **Simplification:** any trained checkpoint (BART or GPT-2), sentence by
-  sentence or as a whole document. Deleted sentences and numbers that are not
+- **Simplification:** any trained checkpoint (BART or GPT-2) or LoRA adapter
+  (Llama or Qwen), sentence by sentence or as a whole document. Deleted sentences and numbers that are not
   in the source are highlighted; readability is compared with Flesch Reading Ease.
 - **Explanations (`demo/assistant.py`):** `gemma3:4b` running in Ollama finds
   medical terms, statistics, urgent symptoms and questions for the doctor. Each
@@ -1020,6 +1114,15 @@ in its name) rewrites the whole text at once, a sentence model goes sentence by
 sentence, and the compare page runs all models of the chosen level. The results
 page reads every `*_metrics.json` of the team, with BERTScore taken from
 `baseline/nonempty_metrics.json` where it was recomputed in one environment.
+
+A LoRA adapter (a folder or Hugging Face repository with `adapter_config.json`)
+is loaded on its base model with PEFT; sentence and document adapters of the
+same family share one base model. Example:
+`--model "Qwen3-4B=fylypredkin/Qwen3-4B-SimpleText-Sentence"`.
+
+A public version runs on Hugging Face Spaces:
+https://huggingface.co/spaces/xen0rchist/spj-simpletext (deployment files in
+`deploy/huggingface/`).
 
 Use `--llm` to choose another Ollama model and `--device cpu` without a GPU.
 Ollama must be running; without it the simplification still works but the

@@ -62,7 +62,7 @@ out = {}
 sent = {
     "BART-base beh 1": "baseline/bart_sentence_results_1/sentence_test_predictions.csv",
     "BART-base beh 2": "baseline/bart_sentence_results_2/sentence_test_predictions.csv",
-    "BART-large": "baseline/bart_large_sentence_results/sentence_test_predictions.csv",
+    "BART-large": "bart-v2/sentence_results/sentence_test/predictions.csv",
     "GPT-2 medium": "baseline/gpt2_sentence_results/sentence_test_predictions.csv",
     "Llama-3.2-3B": "llama/results/sent3b_test_preds.csv",
     "Qwen3-4B": "qwen-baseline/results/sentence_test_predictions.csv",
@@ -129,4 +129,4 @@ for name in ("BART-base (test)", "GPT-2 medium (test)"):
     diff = [s_q[i] - scores[order[pid]] for i, pid in enumerate(ids_q) if pid in order]
     out["doc_paired_qwen_minus"][name] = {"n": len(diff), "ci": boot(diff)}
 json.dump(out, open(sys.argv[1], "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-print(json.dumps(out, indent=1, ensure_ascii=False))
+print(json.dumps(out, indent=1))

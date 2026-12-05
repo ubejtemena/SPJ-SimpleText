@@ -62,6 +62,27 @@
     "empty_pred": 2,
     "copied": 471
   },
+  "bart_large_sentence_results/all": {
+    "n": 1512,
+    "empty_pred": 35,
+    "copied": 517,
+    "sari": 28.602447945854482,
+    "bleu": 24.833165121249856,
+    "bertscore_f1": 56.31383657455444
+  },
+  "bart_large_sentence_results/nonempty": {
+    "n": 932,
+    "empty_pred": 15,
+    "copied": 323,
+    "sari": 32.891882647494974,
+    "bleu": 31.09575976460205,
+    "bertscore_f1": 91.35892987251282
+  },
+  "bart_large_sentence_results/empty": {
+    "n": 580,
+    "empty_pred": 20,
+    "copied": 194
+  },
   "llama_sentence/all": {
     "n": 1512,
     "empty_pred": 32,
@@ -82,5 +103,26 @@
     "n": 580,
     "empty_pred": 22,
     "copied": 447
+  },
+  "bart_document_results/all": {
+    "n": 502,
+    "empty_pred": 0,
+    "copied": 1,
+    "sari": 38.71280611534134,
+    "bleu": 12.206265695355901,
+    "bertscore_f1": 86.37935519218445
+  },
+  "bart_document_results/nonempty": {
+    "n": 502,
+    "empty_pred": 0,
+    "copied": 1,
+    "sari": 38.71280611534134,
+    "bleu": 12.206265695355901,
+    "bertscore_f1": 86.37935519218445
+  },
+  "bart_document_results/empty": {
+    "n": 0,
+    "empty_pred": 0,
+    "copied": 0
   }
 }

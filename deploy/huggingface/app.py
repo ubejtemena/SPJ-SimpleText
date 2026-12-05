@@ -29,6 +29,13 @@ if (BASE / "deployment-bundle.zip").exists():
 else:
     RUNTIME = BASE
 
+if (BASE / "site-update.zip").exists():
+    with zipfile.ZipFile(BASE / "site-update.zip") as update:
+        for item in update.infolist():
+            if not (RUNTIME / item.filename).resolve().is_relative_to(RUNTIME.resolve()):
+                raise ValueError("Invalid site update path")
+        update.extractall(RUNTIME)
+
 sys.path.insert(0, str(RUNTIME / "demo"))
 from server import AdapterSimplifier, collect_results, make_simplifier
 from assistant import ANALYSIS_SCHEMA, AUDIENCES, Assistant
@@ -45,9 +52,7 @@ MODELS = {
     "GPT-2 medium": RUNTIME / "runs" / "gpt2-medium-sentence",
     "BART-base (dokument)": "nikameskhi21/spj-simpletext-bart-base-document",
     "GPT-2 medium (dokument)": RUNTIME / "runs" / "gpt2-medium-document",
-    "Llama-3.2-3B": "fylypredkin/Llama-3.2-3B-SimpleText-Sentence",
     "Qwen3-4B": "fylypredkin/Qwen3-4B-SimpleText-Sentence",
-    "Llama-3.2-3B (dokument)": "fylypredkin/Llama-3.2-3B-SimpleText-Document",
     "Qwen3-4B (dokument)": "fylypredkin/Qwen3-4B-SimpleText-Document",
 }
 
@@ -75,11 +80,6 @@ def generate(prompt: str, schema_json: str | None, max_new_tokens: int) -> str:
     return gemma_tokenizer.decode(generated[0, inputs.input_ids.shape[1]:], skip_special_tokens=True).strip()
 
 
-@spaces.GPU(duration=90)
-def generate_analysis(prompt: str, schema_json: str) -> str:
-    return generate(prompt, schema_json, 1500)
-
-
 @spaces.GPU(duration=45)
 def generate_short(prompt: str, schema_json: str | None) -> str:
     return generate(prompt, schema_json, 700)
@@ -105,7 +105,7 @@ class CloudAssistant(Assistant):
         messages = [{"role": "user", "content": system + "\n\nText:\n" + user}]
         prompt = gemma_tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         schema_json = json.dumps(schema) if schema else None
-        result = generate_analysis(prompt, schema_json) if schema is ANALYSIS_SCHEMA else generate_short(prompt, schema_json)
+        result = generate(prompt, schema_json, 1050 if schema is ANALYSIS_SCHEMA else 650) if schema else generate_short(prompt, None)
         if schema:
             validate(json.loads(result), schema)
         return result
@@ -135,6 +135,7 @@ def simplify(text: str, mode: str, models: list[str]) -> dict:
 
 
 @app.api(name="analyze", concurrency_limit=1, concurrency_id="models")
+@spaces.GPU(duration=75)
 def analyze(text: str) -> dict:
     text = checked_text(text)
     try:
@@ -180,3 +181,5 @@ app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
 if __name__ == "__main__":
     app.launch(server_name="0.0.0.0", server_port=7860, show_error=False, ssr_mode=False)
+
+
