@@ -1,0 +1,32 @@
+{
+  "task": "document",
+  "split": "test",
+  "model": "../runs/gpt2-medium-document",
+  "model_family": "decoder-only",
+  "data_file": "C:\\Users\\zenor\\Desktop\\SPJ-SimpleText\\data\\cochrane_docs_test.csv",
+  "data_sha256": "87416608f37876200b14579d63572212cc85dcb1accc3a7c4127ad7defce2bba",
+  "example_count": 502,
+  "metrics": {
+    "sari": 36.32001256042245,
+    "bleu": 11.729602457638851,
+    "bertscore_f1": 85.49007773399353
+  },
+  "output_stats": {
+    "empty_references": 0,
+    "empty_predictions": 0,
+    "empty_prediction_for_empty_reference": 0,
+    "copied_source": 14,
+    "mean_source_words": 370.2171314741036,
+    "mean_prediction_words": 166.29681274900398
+  },
+  "evaluation_settings": {
+    "seed": 42,
+    "batch_size": 2,
+    "max_source_length": 1024,
+    "max_target_length": 256,
+    "num_beams": 4,
+    "prompt_format": "Complex: {source}\nSimple:"
+  },
+  "python_version": "3.12.10",
+  "predictions_file": "gpt2_document_results\\document_test_predictions.csv"
+}

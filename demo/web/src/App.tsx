@@ -70,18 +70,33 @@ export default function App() {
     fetchModels()
       .then((list) => {
         setModels(list);
-        setSelected(list[0]?.id ?? "");
-        if (list[0]?.task === "document") setMode("whole");
+        if (list[0]) chooseModel(list[0]);
       })
       .catch(() => setModelsFailed(true));
   }, []);
+
+  function chooseModel(model: ModelInfo) {
+    setSelected(model.id);
+    setMode(model.task === "document" ? "whole" : "sentences");
+  }
+
+  function levelModels(level: Mode) {
+    const matching = (models ?? []).filter((model) => model.task === (level === "whole" ? "document" : "sentence"));
+    return matching.length ? matching : models ?? [];
+  }
+
+  function changeMode(level: Mode) {
+    setMode(level);
+    const options = levelModels(level);
+    if (options[0] && !options.some((model) => model.id === selected)) setSelected(options[0].id);
+  }
 
   function loadExample() {
     setText(EXAMPLES[exampleIndex % EXAMPLES.length]);
     setExampleIndex((value) => value + 1);
   }
 
-  const shared = { models, modelsFailed, text, setText, mode, setMode, loadExample };
+  const shared = { models, modelsFailed, text, setText, mode, setMode: changeMode, loadExample };
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -119,7 +134,7 @@ export default function App() {
       </header>
 
       <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-9 sm:px-10">
-        {page === "zjednodusenie" && <SimplifyPage {...shared} selected={selected} setSelected={setSelected} />}
+        {page === "zjednodusenie" && <SimplifyPage {...shared} options={models && levelModels(mode)} selected={selected} onSelect={(id) => models && chooseModel(models.find((model) => model.id === id) ?? models[0])} />}
         {page === "porovnanie" && <ComparePage {...shared} />}
         {page === "vysledky" && <ResultsPage />}
         {page === "o-projekte" && <AboutPage />}
@@ -252,7 +267,7 @@ function PanelHeader({
   );
 }
 
-function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, loadExample, selected, setSelected }: SharedProps & { selected: string; setSelected: (id: string) => void }) {
+function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, loadExample, options, selected, onSelect }: SharedProps & { options: ModelInfo[] | null; selected: string; onSelect: (id: string) => void }) {
   const { busy, error, run, go } = useSimplify();
   const [editing, setEditing] = useState(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -303,7 +318,7 @@ function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, load
         <span className="hidden h-7 w-px bg-line md:block" aria-hidden />
         <label className="flex items-center gap-4">
           <span className="font-bold">Model:</span>
-          <ModelSelect models={models} failed={modelsFailed} value={selected} onChange={setSelected} />
+          <ModelSelect models={options} failed={modelsFailed} value={selected} onChange={onSelect} />
         </label>
       </Toolbar>
 
@@ -389,7 +404,7 @@ function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, load
         </span>
         {result && !busy && (
           <span className="ml-auto text-[15px] text-muted">
-            {result.model}, {formatNumber(result.seconds, 1)} s
+            {result.id}, {formatNumber(result.seconds, 1)} s
           </span>
         )}
       </div>
@@ -407,10 +422,16 @@ function SimplifyPage({ models, modelsFailed, text, setText, mode, setMode, load
 
 function ComparePage({ models, modelsFailed, text, setText, mode, setMode, loadExample }: SharedProps) {
   const { busy, error, run, go } = useSimplify();
+  const task = mode === "whole" ? "document" : "sentence";
+  const matching = (models ?? []).filter((model) => model.task === task);
+  const compared = matching.length ? matching : models ?? [];
   return (
     <>
       <h1 className="text-[34px] font-bold tracking-tight">Porovnanie modelov</h1>
-      <p className="mt-2 max-w-3xl text-lg text-muted">Ten istý text zjednodušia všetky načítané modely naraz, aby sa dali porovnať vedľa seba.</p>
+      <p className="mt-2 max-w-3xl text-lg text-muted">
+        Ten istý text zjednodušia naraz všetky modely trénované na zvolenej úrovni, aby sa dali porovnať vedľa seba. Vetné modely prepisujú text po vetách,
+        dokumentové celý text naraz.
+      </p>
       <Toolbar
         mode={mode}
         setMode={setMode}
@@ -418,13 +439,17 @@ function ComparePage({ models, modelsFailed, text, setText, mode, setMode, loadE
         action={
           <PrimaryButton
             busy={busy}
-            disabled={!text.trim() || !models?.length}
-            onClick={() => go(text, mode, (models ?? []).map((model) => model.id))}
+            disabled={!text.trim() || !compared.length}
+            onClick={() => go(text, mode, compared.map((model) => model.id))}
             label="Porovnať"
           />
         }
       >
-        {modelsFailed && <span className="text-alert">Server modelu nebeží.</span>}
+        {modelsFailed ? (
+          <span className="text-alert">Server modelu nebeží.</span>
+        ) : (
+          models && <span className="text-muted">{compared.map((model) => model.id).join(", ")}</span>
+        )}
       </Toolbar>
       <div className="mt-8 border border-line bg-surface">
         <PanelHeader title="Pôvodný text" words={countWords(text)} copyText={text} copyLabel="Kopírovať pôvodný text" />
@@ -474,13 +499,14 @@ function ResultsPage() {
   useEffect(() => {
     fetchResults().then(setRows).catch(() => setFailed(true));
   }, []);
-  const best = (key: "sari" | "bleu" | "bertscore", task: string) =>
-    Math.max(...(rows ?? []).filter((row) => row.task === task && row[key] != null).map((row) => row[key] as number));
+  const best = (key: "sari" | "bleu" | "bertscore", row: MetricsRow) =>
+    Math.max(...(rows ?? []).filter((other) => other.task === row.task && other.split === row.split && other[key] != null).map((other) => other[key] as number));
   return (
     <>
       <h1 className="text-[34px] font-bold tracking-tight">Výsledky na testovacích dátach</h1>
       <p className="mt-2 max-w-3xl text-lg text-muted">
-        Každý model bol vyhodnotený na tých istých dátach rovnakým skriptom. Tabuľka sa načíta zo súborov s metrikami v repozitári.
+        Každý model bol vyhodnotený na tých istých dátach rovnakým skriptom. Tabuľka sa načíta zo súborov s metrikami v repozitári, najlepšia hodnota je
+        zvýraznená zvlášť pre každú úroveň a dáta.
       </p>
       {failed && <p className="mt-6 text-alert">Výsledky sa nepodarilo načítať zo servera.</p>}
       {rows && (
@@ -503,7 +529,7 @@ function ResultsPage() {
                   <td className="px-5 py-3">{row.split === "test" ? "test" : "validácia"}</td>
                   <td className="px-5 py-3 text-right tabular-nums">{row.examples?.toLocaleString("sk-SK")}</td>
                   {(["sari", "bleu", "bertscore"] as const).map((key) => (
-                    <td key={key} className={`px-5 py-3 text-right tabular-nums ${row[key] != null && row[key] === best(key, row.task) ? "font-bold text-green" : ""}`}>
+                    <td key={key} className={`px-5 py-3 text-right tabular-nums ${row[key] != null && row[key] === best(key, row) ? "font-bold text-green" : ""}`}>
                       {row[key] == null ? "–" : formatNumber(row[key] as number, 2)}
                     </td>
                   ))}
@@ -524,7 +550,10 @@ function ResultsPage() {
         </div>
         <div>
           <dt className="font-bold">BERTScore</dt>
-          <dd className="mt-1 text-muted">Významová podobnosť s referenciou cez kontextové embeddingy modelu RoBERTa.</dd>
+          <dd className="mt-1 text-muted">
+            Významová podobnosť s referenciou cez kontextové embeddingy modelu RoBERTa. Pri prázdnej referencii je skóre 0, preto je pri vetách nízke pre
+            všetky modely.
+          </dd>
         </div>
       </dl>
     </>
@@ -584,7 +613,7 @@ function ModelSelect({ models, failed, value, onChange }: { models: ModelInfo[] 
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={!models}
-        className="w-56 appearance-none rounded border border-line bg-surface py-2 pr-10 pl-4 text-lg"
+        className="w-72 max-w-full appearance-none rounded border border-line bg-surface py-2 pr-10 pl-4 text-lg"
       >
         {!models && <option>Načítavam…</option>}
         {models?.map((model) => (

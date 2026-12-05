@@ -1,0 +1,33 @@
+{
+  "task": "sentence",
+  "split": "test",
+  "model_path": "/content/drive/MyDrive/SPJ-SimpleText/bart-v2/checkpoints/sentence",
+  "data_file": "/content/SPJ-SimpleText/data/cochraneauto_sents_test.csv",
+  "data_sha256": "d69bd24a80aa9dd63d1526b08856d53aa20cb1435eb9be42a17740cd77c6fd53",
+  "example_count": 1512,
+  "metrics": {
+    "sari": 28.602447945854482,
+    "bleu": 24.833165121249856,
+    "bertscore_f1": 56.31622672080994
+  },
+  "metric_versions": {
+    "bleu": "2.4.3",
+    "bertscore": "0.3.13"
+  },
+  "prediction_statistics": {
+    "total": 1512,
+    "empty_predictions": 35,
+    "empty_references": 580,
+    "correct_deletions": 20,
+    "wrong_deletions": 15
+  },
+  "evaluation_settings": {
+    "seed": 42,
+    "batch_size": 8,
+    "max_source_length": 512,
+    "max_new_tokens": 128,
+    "num_beams": 4
+  },
+  "python_version": "3.13.16",
+  "predictions_file": "/content/drive/MyDrive/SPJ-SimpleText/bart-v2/results/sentence_test/predictions.csv"
+}

@@ -1008,10 +1008,19 @@ cd demo/web
 npm install
 npm run build
 cd ..
-python server.py --model "GPT-2 medium=../runs/gpt2-medium-sentence" --model "BART-base=../baseline/bart-cochrane"
+python server.py --model "BART-base=nikameskhi21/spj-simpletext-bart-base-sentence" --model "BART-large=nikameskhi21/spj-simpletext-bart-large-sentence2" --model "BART-base (dokument)=nikameskhi21/spj-simpletext-bart-base-document" --model "GPT-2 medium=../runs/gpt2-medium-sentence"
 ```
 
-Then open http://127.0.0.1:8765. Use `--model NAME=PATH` once per checkpoint,
-`--llm` to choose another Ollama model and `--device cpu` without a GPU. Ollama
-must be running; without it the simplification still works but the
-explanations are unavailable. Model weights are not part of the repository.
+Then open http://127.0.0.1:8765. Use `--model NAME=PATH` once per model, where
+PATH is a local checkpoint or a Hugging Face model id; the first model is
+selected by default. The BART models are public on Hugging Face and are
+downloaded on the first start, GPT-2 checkpoints are trained with the commands
+above. A model trained on documents (task in `run_config.json`, or `document`
+in its name) rewrites the whole text at once, a sentence model goes sentence by
+sentence, and the compare page runs all models of the chosen level. The results
+page reads every `*_metrics.json` of the team, with BERTScore taken from
+`baseline/nonempty_metrics.json` where it was recomputed in one environment.
+
+Use `--llm` to choose another Ollama model and `--device cpu` without a GPU.
+Ollama must be running; without it the simplification still works but the
+explanations are unavailable.

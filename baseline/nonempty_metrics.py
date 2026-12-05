@@ -9,6 +9,7 @@ RUNS = {
     "bart_sentence_results_1": "bart_sentence_results_1/sentence_test_predictions.csv",
     "bart_sentence_results_2": "bart_sentence_results_2/sentence_test_predictions.csv",
     "gpt2_sentence_results": "gpt2_sentence_results/sentence_test_predictions.csv",
+    "bart_large_sentence_results": "bart_large_sentence_results/sentence_test_predictions.csv",
     "llama_sentence": "../llama/results/sent3b_test_preds.csv",
 }
 
